@@ -4,13 +4,16 @@ import path from "node:path";
 import { shell } from "electron";
 import { buildMediaUrl, getMediaServerBaseUrl } from "../../mediaServer";
 import { rememberApprovedLocalReadPath } from "../project/manager";
+import { GUEST_MEDIA_FILE_NAME } from "./storagePath";
 import { getRecordingsDir } from "../utils";
 import type { RecordingLibraryEntry } from "../../../src/types/recordingLibrary";
 
 let mutation = Promise.resolve();
 const undoBatches = new Map<string, { bundle: string; files: string[] }>();
 const isRecording = (name: string) =>
-	/\.(mp4|mov|webm|mkv|m4v)$/i.test(name) && !/[.-]webcam[.-]/i.test(name);
+	/\.(mp4|mov|webm|mkv|m4v)$/i.test(name) &&
+	!/[.-]webcam[.-]/i.test(name) &&
+	!GUEST_MEDIA_FILE_NAME.test(name);
 const batchKey = (paths: string[]) => JSON.stringify([...new Set(paths)].sort());
 
 /** Trash only the selected source files, without also removing companion tracks. */

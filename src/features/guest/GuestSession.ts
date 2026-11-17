@@ -91,36 +91,34 @@ export class GuestSession {
 					),
 					detail.track,
 				]);
-				const refresh = () => {
-					if (generation !== this.generation || this.snapshot.remoteStream !== remote)
-						return;
+				const updateRemote = (stream: MediaStream) => {
 					const ready = ["audio", "video"].every((kind) =>
-						remote
+						stream
 							.getTracks()
-							.some((t) => t.kind === kind && t.readyState === "live" && !t.muted),
+							.some(
+								(track) =>
+									track.kind === kind &&
+									track.readyState === "live" &&
+									!track.muted,
+							),
 					);
 					this.update({
-						status: ready ? "ready" : "disconnected",
+						remoteStream: stream,
+						status: ready
+							? "ready"
+							: this.snapshot.status === "waiting"
+								? "waiting"
+								: "disconnected",
 						...(ready ? { error: null } : {}),
 					});
 				};
-				// Refresh against the latest stream so old audio callbacks also see replaced video tracks.
 				const changed = () => {
 					const current = this.snapshot.remoteStream;
 					if (
-						generation !== this.generation ||
-						!current?.getTracks().includes(detail.track)
+						generation === this.generation &&
+						current?.getTracks().includes(detail.track)
 					)
-						return;
-					const ready = ["audio", "video"].every((kind) =>
-						current
-							.getTracks()
-							.some((t) => t.kind === kind && t.readyState === "live" && !t.muted),
-					);
-					this.update({
-						status: ready ? "ready" : "disconnected",
-						...(ready ? { error: null } : {}),
-					});
+						updateRemote(current);
 				};
 				for (const event of ["ended", "mute", "unmute"])
 					detail.track.addEventListener(event, changed);
@@ -128,8 +126,7 @@ export class GuestSession {
 					for (const event of ["ended", "mute", "unmute"])
 						detail.track.removeEventListener(event, changed);
 				});
-				this.update({ remoteStream: remote });
-				refresh();
+				updateRemote(remote);
 			});
 			sdk.on("peerDisconnected", ({ detail }) => {
 				if (generation === this.generation && detail.uuid === this.remoteUuid)
