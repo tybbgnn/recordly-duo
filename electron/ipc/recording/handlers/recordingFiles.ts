@@ -44,7 +44,7 @@ export function registerRecordingFiles() {
 				trust(event);
 				if (
 					typeof mimeType !== "string" ||
-					!/^video\/webm(?:[;\s]|$)/i.test(mimeType) ||
+					!/^(?:video|audio)\/webm(?:[;\s]|$)/i.test(mimeType) ||
 					typeof fileName !== "string" ||
 					!fileName.endsWith(".webm")
 				)
@@ -133,6 +133,8 @@ export function registerRecordingFiles() {
 			const filePath = await finishStream(closed.path);
 			return await finalizeKeepingPath(filePath, async (savedPath) => {
 				await rememberApprovedLocalReadPath(savedPath);
+				if (/-guest-\d+-audio\.webm$/i.test(savedPath))
+					return { success: true, path: savedPath };
 				return await finalizeStoredVideo(savedPath);
 			});
 		} catch (error) {

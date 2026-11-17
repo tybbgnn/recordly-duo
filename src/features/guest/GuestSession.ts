@@ -1,5 +1,5 @@
 import VDONinja from "@vdoninja/sdk/browser";
-import { createGuestInvitation, guestInvitationUrl, type GuestInvitation } from "./invitation";
+import { createGuestInvitation, guestInvitationUrl } from "./invitation";
 
 export type GuestStatus = "idle" | "connecting" | "waiting" | "ready" | "disconnected" | "error";
 export interface GuestSnapshot {
@@ -22,10 +22,9 @@ export class GuestSession {
 	private snapshot: GuestSnapshot = idle();
 	private listeners = new Set<() => void>();
 	private sdk: VDONinja | null = null;
-	private discovery: { stop(): void } | null = null;
+	private retry: ReturnType<typeof setInterval> | null = null;
 	private generation = 0;
 	private remoteUuid: string | null = null;
-	private invitation: GuestInvitation | null = null;
 	private trackCleanup: Array<() => void> = [];
 	getSnapshot = () => this.snapshot;
 	subscribe = (listener: () => void) => {
@@ -45,12 +44,13 @@ export class GuestSession {
 		this.update({ remoteStream: null, status: "disconnected" });
 	}
 	async open(cameraId?: string, microphoneId?: string) {
-		await this.close();
-		const generation = ++this.generation;
-		this.invitation = createGuestInvitation();
-		const invite = this.invitation;
+		const closing = this.close();
+		const generation = this.generation;
+		const invite = createGuestInvitation();
 		this.update({ status: "connecting" });
 		try {
+			await closing;
+			if (generation !== this.generation) return;
 			const local = await navigator.mediaDevices.getUserMedia({
 				video: {
 					...(cameraId ? { deviceId: { exact: cameraId } } : {}),
@@ -99,7 +99,10 @@ export class GuestSession {
 							.getTracks()
 							.some((t) => t.kind === kind && t.readyState === "live" && !t.muted),
 					);
-					this.update({ status: ready ? "ready" : "disconnected" });
+					this.update({
+						status: ready ? "ready" : "disconnected",
+						...(ready ? { error: null } : {}),
+					});
 				};
 				// Refresh against the latest stream so old audio callbacks also see replaced video tracks.
 				const changed = () => {
@@ -114,7 +117,10 @@ export class GuestSession {
 							.getTracks()
 							.some((t) => t.kind === kind && t.readyState === "live" && !t.muted),
 					);
-					this.update({ status: ready ? "ready" : "disconnected" });
+					this.update({
+						status: ready ? "ready" : "disconnected",
+						...(ready ? { error: null } : {}),
+					});
 				};
 				for (const event of ["ended", "mute", "unmute"])
 					detail.track.addEventListener(event, changed);
@@ -140,41 +146,53 @@ export class GuestSession {
 			if (generation !== this.generation) return;
 			await sdk.publish(local, { streamID: invite.hostStreamId, room: invite.room });
 			if (generation !== this.generation) return;
-			this.discovery = await sdk.autoConnect({
-				room: invite.room,
-				streamID: invite.hostStreamId,
-				mode: "full",
-				filter: invite.guestStreamId,
-				view: { audio: true, video: true },
-			});
-			if (generation !== this.generation) {
-				this.discovery.stop();
-				return;
-			}
-			this.update({
-				invitationUrl: guestInvitationUrl(invite),
-				...(this.snapshot.status === "ready" ? {} : { status: "waiting" as const }),
-			});
+			let viewing = false;
+			const viewGuest = async () => {
+				if (
+					viewing ||
+					!sdk.state.connected ||
+					this.remoteUuid ||
+					generation !== this.generation
+				)
+					return;
+				viewing = true;
+				try {
+					await sdk.view(invite.guestStreamId, {
+						audio: true,
+						video: true,
+						downloads: false,
+					});
+				} catch {
+					// Signaling can disappear between the state check and the view request.
+				} finally {
+					viewing = false;
+				}
+			};
+			this.retry = setInterval(() => {
+				void viewGuest();
+			}, 3000);
+			this.update({ invitationUrl: guestInvitationUrl(invite), status: "waiting" });
+			void viewGuest();
 		} catch (error) {
 			if (generation !== this.generation) return;
-			await this.close();
+			const cleanup = this.close();
 			this.update({
 				status: "error",
 				error: error instanceof Error ? error.message : String(error),
 			});
+			await cleanup;
 		}
 	}
 	async close() {
 		++this.generation;
-		this.discovery?.stop();
-		this.discovery = null;
+		if (this.retry !== null) clearInterval(this.retry);
+		this.retry = null;
 		const sdk = this.sdk;
 		this.sdk = null;
 		for (const cleanup of this.trackCleanup.splice(0)) cleanup();
 		this.snapshot.localStream?.getTracks().forEach((t) => t.stop());
 		this.snapshot.remoteStream?.getTracks().forEach((t) => t.stop());
 		this.remoteUuid = null;
-		this.invitation = null;
 		this.snapshot = idle();
 		this.update({});
 		await sdk?.disconnect();
