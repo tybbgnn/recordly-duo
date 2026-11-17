@@ -3,6 +3,7 @@ import { GuestSession } from "./GuestSession";
 
 const calls = vi.hoisted(() => ({
 	publish: vi.fn(),
+	replaceTrack: vi.fn(),
 	view: vi.fn(),
 	disconnect: vi.fn(),
 	events: new EventTarget(),
@@ -13,6 +14,7 @@ vi.mock("@vdoninja/sdk/browser", () => ({
 		state = { connected: true };
 		connect = vi.fn();
 		publish = calls.publish;
+		replaceTrack = calls.replaceTrack;
 		view = calls.view;
 		disconnect = calls.disconnect;
 		on(name: string, callback: EventListener) {
@@ -30,6 +32,9 @@ class Track extends EventTarget {
 	stop() {
 		this.readyState = "ended";
 	}
+	clone() {
+		return new Track(this.kind);
+	}
 }
 
 class Stream {
@@ -37,12 +42,26 @@ class Stream {
 	getTracks() {
 		return this.tracks;
 	}
+	getVideoTracks() {
+		return this.tracks.filter((track) => track.kind === "video");
+	}
+	getAudioTracks() {
+		return this.tracks.filter((track) => track.kind === "audio");
+	}
+	replace(oldTrack: Track, newTrack: Track) {
+		this.tracks = this.tracks.map((track) => (track === oldTrack ? newTrack : track));
+		oldTrack.stop();
+	}
 }
 
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.clearAllMocks();
 	calls.events = new EventTarget();
+	calls.replaceTrack.mockImplementation(async (oldTrack: Track, newTrack: Track) => {
+		const published: Stream = calls.publish.mock.lastCall?.[0];
+		published.replace(oldTrack, newTrack);
+	});
 	vi.stubGlobal("MediaStream", Stream);
 	vi.stubGlobal("navigator", {
 		mediaDevices: {
@@ -52,9 +71,69 @@ beforeEach(() => {
 		},
 	});
 });
+
+it("keeps the recording camera live and restores it after sharing across a guest reconnect", async () => {
+	const session = new GuestSession();
+	await session.open();
+	const invite = session.getSnapshot().invitationUrl!;
+	const guestId = new URL(invite).searchParams.get("push");
+	const local = session.getSnapshot().localStream!;
+	const camera = local.getVideoTracks()[0];
+	const published: Stream = calls.publish.mock.lastCall?.[0];
+	const screen = new Track("video");
+	const emitGuest = (uuid: string) => {
+		for (const kind of ["audio", "video"]) {
+			calls.events.dispatchEvent(
+				new CustomEvent("track", {
+					detail: { uuid, streamID: guestId, track: new Track(kind) },
+				}),
+			);
+		}
+	};
+	emitGuest("guest");
+	await session.startScreenShare(
+		async () => new MediaStream([screen as unknown as MediaStreamTrack]),
+	);
+	expect(published.getVideoTracks()[0]).toBe(screen);
+	expect(published.getAudioTracks()[0]).toBe(local.getAudioTracks()[0]);
+	expect(camera.readyState).toBe("live");
+
+	calls.events.dispatchEvent(new CustomEvent("peerDisconnected", { detail: { uuid: "guest" } }));
+	await vi.advanceTimersByTimeAsync(3000);
+	emitGuest("returning-guest");
+	expect(session.getSnapshot()).toMatchObject({
+		status: "ready",
+		screenShare: "on",
+		invitationUrl: invite,
+	});
+	expect(published.getVideoTracks()[0]).toBe(screen);
+
+	screen.stop();
+	screen.dispatchEvent(new Event("ended"));
+	await vi.waitFor(() => expect(session.getSnapshot().screenShare).toBe("off"));
+	expect(published.getVideoTracks()[0].readyState).toBe("live");
+	expect(published.getVideoTracks()[0]).not.toBe(camera);
+	expect(local.getVideoTracks()[0]).toBe(camera);
+	expect(camera.readyState).toBe("live");
+	await session.close();
+});
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+});
+
+it("releases a pending screen capture when the call closes", async () => {
+	const session = new GuestSession();
+	await session.open();
+	const screen = new Track("video");
+	const capture = Promise.withResolvers<MediaStream>();
+	const starting = session.startScreenShare(() => capture.promise);
+	await session.close();
+	capture.resolve(new MediaStream([screen as unknown as MediaStreamTrack]));
+	await starting;
+	expect(screen.readyState).toBe("ended");
+	expect(calls.replaceTrack).not.toHaveBeenCalled();
+	expect(session.getSnapshot()).toMatchObject({ status: "idle", screenShare: "off" });
 });
 
 it("publishes the host and resumes reception from the invited guest after disconnect", async () => {

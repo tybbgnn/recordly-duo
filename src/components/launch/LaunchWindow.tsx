@@ -541,6 +541,7 @@ function LaunchWindowContent() {
 						{platform === "darwin" && (
 							<GuestControls
 								busy={recording || finalizing || restarting || countdownActive}
+								hasSelectedSource={hasSelectedSource}
 								onInvite={async () => {
 									for (const device of ["camera", "microphone"] as const) {
 										const permission =

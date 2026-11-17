@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import { captureGuestScreen } from "./captureGuestScreen";
 import { guestSession } from "./GuestSession";
 
 export function useGuestSnapshot() {
@@ -31,9 +32,11 @@ function Camera({ stream, local }: { stream: MediaStream; local: boolean }) {
 
 export function GuestControls({
 	busy,
+	hasSelectedSource,
 	onInvite,
 }: {
 	busy: boolean;
+	hasSelectedSource: boolean;
 	onInvite: () => Promise<void>;
 }) {
 	const guest = useGuestSnapshot();
@@ -58,6 +61,15 @@ export function GuestControls({
 			toast.error("Could not copy the guest link");
 		}
 	};
+	const toggleShare = async () => {
+		try {
+			if (guest.screenShare === "on") await guestSession.stopScreenShare();
+			else await guestSession.startScreenShare(captureGuestScreen);
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : String(error));
+		}
+	};
+	const sharing = guest.screenShare === "on" || guest.screenShare === "stopping";
 	return (
 		<div
 			data-hud-surface
@@ -85,6 +97,20 @@ export function GuestControls({
 						{guest.invitationUrl && (
 							<Button size="sm" variant="ghost" onClick={() => void copy()}>
 								Copy link
+							</Button>
+						)}
+						{(guest.status === "ready" || guest.screenShare !== "off") && (
+							<Button
+								size="sm"
+								variant={sharing ? "default" : "ghost"}
+								disabled={
+									guest.screenShare === "starting" ||
+									guest.screenShare === "stopping" ||
+									(!sharing && !hasSelectedSource)
+								}
+								onClick={() => void toggleShare()}
+							>
+								{sharing ? "Stop sharing" : "Share screen"}
 							</Button>
 						)}
 						<Button
