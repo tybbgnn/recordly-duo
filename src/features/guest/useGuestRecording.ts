@@ -13,6 +13,26 @@ export function getGuestCallMicrophone() {
 	return track?.readyState === "live" ? track : undefined;
 }
 
+async function finalizeGuestVideoRanges(segments: GuestSegment[]): Promise<GuestSegment[]> {
+	return Promise.all(
+		segments.map(async (segment) => {
+			try {
+				const result = await window.electronAPI.probeNativeVideoMetadata(segment.videoPath);
+				const duration = result.success ? result.metadata?.duration : undefined;
+				if (duration !== undefined && Number.isFinite(duration) && duration > 0) {
+					return {
+						...segment,
+						videoEndMs: Math.min(segment.endMs, segment.startMs + duration * 1000),
+					};
+				}
+			} catch {
+				// The capture interval still provides a fallback when the probe cannot read metadata.
+			}
+			return segment;
+		}),
+	);
+}
+
 export function useGuestRecording(clock: (now: number) => number) {
 	const recorder = useRef<GuestRecorder | null>(null);
 	const finished = useRef<Promise<GuestSegment[]> | undefined>(undefined);
@@ -33,7 +53,7 @@ export function useGuestRecording(clock: (now: number) => number) {
 
 	const stop = useCallback(() => {
 		if (recorder.current) {
-			finished.current = recorder.current.stop();
+			finished.current = recorder.current.stop().then(finalizeGuestVideoRanges);
 			recorder.current = null;
 		}
 		return finished.current;

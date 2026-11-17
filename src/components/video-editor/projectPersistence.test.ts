@@ -448,7 +448,13 @@ describe("legacy motion preset compatibility", () => {
 it("preserves guest camera ranges independently of guest audio edits", async () => {
 	const { guestMediaFromRecording } = await import("./guestMedia");
 	const { guest, audio } = guestMediaFromRecording([
-		{ startMs: 20, endMs: 1200, videoPath: "/guest-0.webm", audioPath: "/guest-0-audio.webm" },
+		{
+			startMs: 20,
+			endMs: 1200,
+			videoEndMs: 950,
+			videoPath: "/guest-0.webm",
+			audioPath: "/guest-0-audio.webm",
+		},
 		{
 			startMs: 2400,
 			endMs: 2800,
@@ -463,7 +469,7 @@ it("preserves guest camera ranges independently of guest audio edits", async () 
 		JSON.parse(JSON.stringify({ guestCamera: guest, audioRegions: audio })),
 	);
 	expect(reopened.guestCamera?.segments).toEqual([
-		{ startMs: 20, endMs: 1200, videoPath: "/guest-0.webm" },
+		{ startMs: 20, endMs: 950, videoPath: "/guest-0.webm" },
 		{ startMs: 2400, endMs: 2800, videoPath: "/guest-1.webm" },
 	]);
 	expect(reopened.guestCamera?.webcam).toMatchObject({
@@ -472,7 +478,7 @@ it("preserves guest camera ranges independently of guest audio edits", async () 
 		positionPreset: "bottom-left",
 	});
 	expect(reopened.audioRegions).toMatchObject([
-		{ audioPath: "/guest-0-audio.webm", volume: 0 },
+		{ audioPath: "/guest-0-audio.webm", volume: 0, endMs: 1200 },
 		{ audioPath: "/guest-1-audio.webm", volume: 1 },
 	]);
 });

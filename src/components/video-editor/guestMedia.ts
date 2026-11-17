@@ -42,7 +42,10 @@ export function normalizeGuestCamera(input: GuestCamera | null | undefined): Gue
 
 export function guestMediaFromRecording(segments: GuestSegment[]) {
 	const guest = normalizeGuestCamera({
-		segments,
+		segments: segments.map((segment) => ({
+			...segment,
+			endMs: Math.min(segment.videoEndMs ?? segment.endMs, segment.endMs),
+		})),
 		webcam: {
 			...DEFAULT_WEBCAM_OVERLAY,
 			enabled: true,
