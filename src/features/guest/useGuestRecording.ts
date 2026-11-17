@@ -8,6 +8,11 @@ export function getGuestCallCamera() {
 	return guestSession.getSnapshot().localStream?.getVideoTracks()[0];
 }
 
+export function getGuestCallMicrophone() {
+	const track = guestSession.getSnapshot().localStream?.getAudioTracks()[0];
+	return track?.readyState === "live" ? track : undefined;
+}
+
 export function useGuestRecording(clock: (now: number) => number) {
 	const recorder = useRef<GuestRecorder | null>(null);
 	const finished = useRef<Promise<GuestSegment[]> | undefined>(undefined);

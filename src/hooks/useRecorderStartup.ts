@@ -5,7 +5,10 @@ import { isCapturePermissionDismissed } from "./browserScreenCapture";
 import type { RecorderContext } from "./recorderContext";
 import { startBrowserRecorder } from "./startBrowserRecorder";
 import { startNativeRecorder } from "./startNativeRecorder";
-export function useRecorderStartup(context: RecorderContext) {
+export function useRecorderStartup(
+	context: RecorderContext,
+	getCallMicrophone?: () => MediaStreamTrack | undefined,
+) {
 	const {
 		startInFlight,
 		recordingActive,
@@ -94,6 +97,7 @@ export function useRecorderStartup(context: RecorderContext) {
 					selectedSource,
 					useNativeWindowsCapture,
 					micLabel,
+					callMicrophone: getCallMicrophone?.(),
 					shouldWarmStartNativeCapture,
 					startWasCancelled,
 				});
@@ -123,6 +127,7 @@ export function useRecorderStartup(context: RecorderContext) {
 				{
 					selectedSource,
 					nativeWindowsCaptureStartFailed,
+					callMicrophone: getCallMicrophone?.(),
 					onPortalCapture: (value) => {
 						usingLinuxPortal = value;
 					},

@@ -287,10 +287,12 @@ export function createRecordingMicrophoneFallback({
 
 	const start = async ({
 		microphoneDeviceId,
+		sharedTrack,
 		mainStartedAt,
 		startWasCancelled,
 	}: {
 		microphoneDeviceId?: string;
+		sharedTrack?: MediaStreamTrack;
 		mainStartedAt: number;
 		startWasCancelled: () => boolean;
 	}): Promise<boolean> => {
@@ -300,8 +302,10 @@ export function createRecordingMicrophoneFallback({
 				microphoneDeviceId,
 				getBrowserMicrophoneProfile(),
 			);
-			micFallbackRequestedConstraints = microphoneConstraints;
-			const micStream = await navigator.mediaDevices.getUserMedia(microphoneConstraints);
+			micFallbackRequestedConstraints = sharedTrack ? null : microphoneConstraints;
+			const micStream = sharedTrack
+				? new MediaStream([sharedTrack.clone()])
+				: await navigator.mediaDevices.getUserMedia(microphoneConstraints);
 			unownedMicStream = micStream;
 			micFallbackTrackSettings = createMicrophoneTrackSettingsSnapshot(micStream);
 			micFallbackAudioInputDevices = await createAudioInputDeviceSnapshot().catch(() => null);

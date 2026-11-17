@@ -123,6 +123,38 @@ describe("browser microphone fallback capture", () => {
 		vi.unstubAllGlobals();
 	});
 
+	it("records a clone of the call microphone without reopening or stopping the original", async () => {
+		const cloned = { ...track, stop: vi.fn() };
+		const clone = vi.fn(() => cloned);
+		const source = { ...track, clone } as unknown as MediaStreamTrack;
+		vi.stubGlobal(
+			"MediaStream",
+			class {
+				constructor(private tracks: MediaStreamTrack[]) {}
+				getAudioTracks() {
+					return this.tracks;
+				}
+				getTracks() {
+					return this.tracks;
+				}
+			},
+		);
+		const fallback = createFallback();
+		await expect(
+			fallback.start({
+				sharedTrack: source,
+				mainStartedAt: 10_000,
+				startWasCancelled: () => false,
+			}),
+		).resolves.toBe(true);
+		expect(clone).toHaveBeenCalledOnce();
+		expect(getUserMedia).not.toHaveBeenCalled();
+		expect(recorder().stream.getAudioTracks()).toEqual([cloned]);
+		expect(await (await fallback.stop())?.text()).toBe("tail");
+		expect(cloned.stop).toHaveBeenCalledOnce();
+		expect(track.stop).not.toHaveBeenCalled();
+	});
+
 	it("reads the current profile, preserves settings, and captures the final stop chunk", async () => {
 		const fallback = createFallback();
 		profile = "raw";
