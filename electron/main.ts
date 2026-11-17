@@ -27,6 +27,7 @@ import { validateAppLocaleRequest } from "./localeIpc";
 import { readAppSetting, writeAppSetting } from "./appSettingsStore";
 import { refreshDesktopPresenceLocale } from "./desktopPresence";
 import { initializeInstanceSession, RECORDINGS_DIR } from "./appPaths";
+import { LOCAL_RECORDING_BUILD } from "../src/lib/localRecordingBuild";
 import { activateFromDesktopIcon } from "./appActivation";
 import { getUpdatePresentation } from "./updatePresentation";
 import { createAuthCallbackController } from "./authCallback";
@@ -458,6 +459,7 @@ function createWindow() {
 			return;
 		}
 		const returning =
+			LOCAL_RECORDING_BUILD ||
 			firstRunIntroStarted ||
 			readAppSetting("recordly.onboarding.v1.seen") === true ||
 			readAppSetting("recordly.onboarding.introStarted") === true ||
@@ -1216,11 +1218,11 @@ app.on("second-instance", async (_event, commandLine, _workingDirectory, additio
 app.whenReady().then(async () => {
 	setNativeLocale(String(readAppSetting("recordly.locale") || app.getLocale()));
 	authCallbacks.startDevServer();
-	if (process.defaultApp && process.argv[1]) {
+	if (!LOCAL_RECORDING_BUILD && process.defaultApp && process.argv[1]) {
 		app.setAsDefaultProtocolClient(authCallbacks.protocol, process.execPath, [
 			path.resolve(process.argv[1]),
 		]);
-	} else {
+	} else if (!LOCAL_RECORDING_BUILD) {
 		app.setAsDefaultProtocolClient(authCallbacks.protocol);
 	}
 	const startupAuthCallback = authCallbacks.find(process.argv);

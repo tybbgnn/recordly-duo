@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadAppSetting, saveAppSetting } from "@/lib/appSettings";
+import { LOCAL_RECORDING_BUILD } from "@/lib/localRecordingBuild";
 import { hasRequiredRecordingPermissions } from "@/lib/recordingPermissions";
 import { OnboardingController } from "./OnboardingController";
 import { RecordingPermissionsDialog } from "./RecordingPermissionsDialog";
@@ -7,12 +8,12 @@ import { RecordlySignInDialog } from "./RecordlySignInDialog";
 import { useRecordlyAuth } from "./useRecordlyAuth";
 
 function ReturningOnboarding({ auth }: { auth: ReturnType<typeof useRecordlyAuth> }) {
-	const signedIn = Boolean(auth.user);
+	const mayRecordLocally = LOCAL_RECORDING_BUILD || Boolean(auth.user);
 	const { callbackActivity, isCallbackPending } = auth;
 	const [needsPermissions, setNeedsPermissions] = useState(false);
 	const view = auth.loading
 		? null
-		: !signedIn
+		: !mayRecordLocally
 			? "sign-in"
 			: needsPermissions
 				? "permissions"
@@ -20,7 +21,7 @@ function ReturningOnboarding({ auth }: { auth: ReturnType<typeof useRecordlyAuth
 	const continuing = useRef(false);
 	const close = () => void window.electronAPI.closeOnboardingWindow();
 	const continueToHud = useCallback(async () => {
-		if (!signedIn || continuing.current || isCallbackPending()) return;
+		if (!mayRecordLocally || continuing.current || isCallbackPending()) return;
 		continuing.current = true;
 		if (loadAppSetting<boolean>("recordly.onboarding.permissionsRequested") === true)
 			saveAppSetting("recordly.onboarding.permissionsRequested", false);
@@ -36,12 +37,12 @@ function ReturningOnboarding({ auth }: { auth: ReturnType<typeof useRecordlyAuth
 			continuing.current = false;
 			setNeedsPermissions(true);
 		}
-	}, [signedIn, isCallbackPending]);
+	}, [mayRecordLocally, isCallbackPending]);
 
 	useEffect(() => {
 		// A cold launch can carry an OAuth callback. Keep its renderer alive
 		// until the exchange and callback acknowledgement are both finished.
-		if (auth.loading || callbackActivity.pending || !signedIn) return;
+		if (auth.loading || callbackActivity.pending || !mayRecordLocally) return;
 		if (loadAppSetting<boolean>("recordly.onboarding.v1.seen") !== true)
 			saveAppSetting("recordly.onboarding.v1.seen", true);
 		let cancelled = false;
@@ -55,7 +56,7 @@ function ReturningOnboarding({ auth }: { auth: ReturnType<typeof useRecordlyAuth
 		return () => {
 			cancelled = true;
 		};
-	}, [auth.loading, callbackActivity, signedIn, continueToHud]);
+	}, [auth.loading, callbackActivity, mayRecordLocally, continueToHud]);
 
 	useEffect(() => {
 		if (view) void window.electronAPI.resolveStartupOnboarding("show");

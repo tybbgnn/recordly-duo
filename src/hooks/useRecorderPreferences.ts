@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasRecordlySession } from "@/lib/auth/recordlyAuth";
+import { LOCAL_RECORDING_BUILD } from "@/lib/localRecordingBuild";
 import { hasRequiredRecordingPermissions } from "@/lib/recordingPermissions";
 import {
 	type BrowserMicrophoneProfile,
@@ -40,7 +41,11 @@ export function useRecorderPreferences() {
 	});
 
 	const preparePermissions = useCallback(async () => {
-		if (!import.meta.env.DEV && !(await hasRecordlySession().catch(() => false))) {
+		if (
+			!LOCAL_RECORDING_BUILD &&
+			!import.meta.env.DEV &&
+			!(await hasRecordlySession().catch(() => false))
+		) {
 			await window.electronAPI.showProjectDashboard();
 			return false;
 		}
