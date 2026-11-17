@@ -935,6 +935,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	setCurrentRecordingSession: (
 		session: {
 			videoPath: string;
+			guestSegments?: import("../src/types/guestRecording").GuestSegment[];
 			webcamPath?: string | null;
 			timeOffsetMs?: number;
 			hideOverlayCursorByDefault?: boolean;

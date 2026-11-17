@@ -1,12 +1,7 @@
 import { RecordingFileWriter } from "@/hooks/recordingFileWriter";
+import type { GuestSegment } from "@/types/guestRecording";
 import type { GuestSession } from "./GuestSession";
 
-export interface GuestSegment {
-	startMs: number;
-	endMs: number;
-	videoPath: string;
-	audioPath: string;
-}
 interface Capture {
 	video: MediaRecorder;
 	audio: MediaRecorder;
@@ -36,7 +31,7 @@ export class GuestRecorder {
 			throw new Error("嘉宾尚未连接，请等待音视频就绪。");
 		this.active = true;
 		this.unsubscribe = this.session.subscribe(() => this.refresh());
-		this.refresh();
+		this.refresh(true);
 	}
 	private endSegment() {
 		const capture = this.capture;
@@ -44,7 +39,7 @@ export class GuestRecorder {
 		this.signature = "";
 		capture?.stop();
 	}
-	private refresh() {
+	private refresh(throwOnFailure = false) {
 		if (!this.active) return;
 		const state = this.session.getSnapshot();
 		const tracks = state.remoteStream?.getTracks().filter((t) => t.readyState === "live") ?? [];
@@ -65,13 +60,14 @@ export class GuestRecorder {
 			this.capture = this.beginSegment(videoTrack, audioTrack);
 			this.signature = signature;
 			this.pending.push(this.capture.finish);
-			// Attach a handler immediately; stop() still rejects so callers cannot silently lose media.
+			// Report a failed segment while preserving the successful segments.
 			void this.capture.finish.catch((error) => this.reportError(String(error)));
 		} catch (error) {
-			this.reportError(String(error));
 			this.active = false;
 			this.unsubscribe?.();
 			this.unsubscribe = null;
+			if (throwOnFailure) throw error;
+			this.reportError(String(error));
 		}
 	}
 	private beginSegment(videoTrack: MediaStreamTrack, audioTrack: MediaStreamTrack): Capture {
@@ -169,7 +165,10 @@ export class GuestRecorder {
 		this.unsubscribe?.();
 		this.unsubscribe = null;
 		this.endSegment();
-		const results = await Promise.all(this.pending);
+		const outcomes = await Promise.allSettled(this.pending);
+		const results = outcomes.flatMap((outcome) =>
+			outcome.status === "fulfilled" ? [outcome.value] : [],
+		);
 		return results
 			.filter((segment) => segment.endMs > segment.startMs)
 			.sort((a, b) => a.startMs - b.startMs);

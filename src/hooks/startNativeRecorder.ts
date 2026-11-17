@@ -158,8 +158,8 @@ export async function startNativeRecorder(
 
 		const mainStartedAt = Date.now();
 		microphoneFallback.resetStartDelay();
-		beginWebcamCapture();
 		resetRecordingClock(mainStartedAt);
+		beginWebcamCapture();
 		webcamTimeOffsetMs.current =
 			webcamStartTime.current === null ? 0 : webcamStartTime.current - mainStartedAt;
 

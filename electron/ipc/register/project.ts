@@ -46,7 +46,11 @@ import {
 	saveProjectThumbnail,
 	saveRecentProjectPaths,
 } from "../project/manager";
-import { persistRecordingSessionManifest, resolveRecordingSession } from "../project/session";
+import {
+	persistRecordingSessionManifest,
+	resolveGuestSegments,
+	resolveRecordingSession,
+} from "../project/session";
 import {
 	currentProjectPath,
 	currentProjectContextVersion,
@@ -1124,7 +1128,12 @@ export function registerProjectHandlers() {
 				]);
 			}
 
-			if (nextSession.webcamPath) {
+			for (const segment of nextSession.guestSegments ?? []) {
+				await rememberApprovedLocalReadPath(segment.videoPath);
+				await rememberApprovedLocalReadPath(segment.audioPath);
+			}
+
+			if (nextSession.webcamPath || nextSession.guestSegments?.length) {
 				await persistRecordingSessionManifest(nextSession);
 			}
 
@@ -1148,6 +1157,7 @@ export function registerProjectHandlers() {
 			_,
 			session: {
 				videoPath: string;
+				guestSegments?: import("../../../src/types/guestRecording").GuestSegment[];
 				webcamPath?: string | null;
 				timeOffsetMs?: number;
 				hideOverlayCursorByDefault?: boolean;
@@ -1156,15 +1166,27 @@ export function registerProjectHandlers() {
 		) => {
 			const normalizedVideoPath =
 				normalizeVideoSourcePath(session.videoPath) ?? session.videoPath;
+			const previous = currentRecordingSession;
+			const guestSegments =
+				session.guestSegments === undefined
+					? previous?.videoPath === normalizedVideoPath
+						? previous.guestSegments
+						: undefined
+					: await resolveGuestSegments(normalizedVideoPath, session.guestSegments, false);
 			setCurrentVideoPath(normalizedVideoPath);
 			setCurrentRecordingSession({
 				videoPath: normalizedVideoPath,
+				...(guestSegments?.length ? { guestSegments } : {}),
 				webcamPath: normalizeVideoSourcePath(session.webcamPath ?? null),
 				timeOffsetMs: normalizeRecordingTimeOffsetMs(session.timeOffsetMs),
 				hideOverlayCursorByDefault: normalizeBoolean(session.hideOverlayCursorByDefault),
 			});
 			await rememberApprovedLocalReadPath(currentRecordingSession!.videoPath);
 			await rememberApprovedLocalReadPath(currentRecordingSession!.webcamPath);
+			for (const segment of guestSegments ?? []) {
+				await rememberApprovedLocalReadPath(segment.videoPath);
+				await rememberApprovedLocalReadPath(segment.audioPath);
+			}
 			if (!options?.preserveProjectPath) {
 				setCurrentProjectPath(null);
 			}

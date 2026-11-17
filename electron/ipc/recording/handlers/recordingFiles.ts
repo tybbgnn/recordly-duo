@@ -13,7 +13,7 @@ import {
 	RecordingFileCloseError,
 	RecordingFileStreams,
 } from "../recordingFileStreams";
-import { resolveRecordedVideoStoragePath } from "../storagePath";
+import { GUEST_MEDIA_FILE_NAME, resolveRecordedVideoStoragePath } from "../storagePath";
 import { finishWebmRecording } from "../webmDuration";
 
 // Whole-file fallback uses Electron's structured-clone transport; long recordings stream instead.
@@ -46,7 +46,9 @@ export function registerRecordingFiles() {
 					typeof mimeType !== "string" ||
 					!/^(?:video|audio)\/webm(?:[;\s]|$)/i.test(mimeType) ||
 					typeof fileName !== "string" ||
-					!fileName.endsWith(".webm")
+					!fileName.endsWith(".webm") ||
+					mimeType.startsWith("audio/") !==
+						(GUEST_MEDIA_FILE_NAME.exec(fileName)?.[1] === "audio")
 				)
 					throw new Error("Only WebM recording streams are supported");
 				const sender = event.sender;
@@ -133,7 +135,7 @@ export function registerRecordingFiles() {
 			const filePath = await finishStream(closed.path);
 			return await finalizeKeepingPath(filePath, async (savedPath) => {
 				await rememberApprovedLocalReadPath(savedPath);
-				if (/-guest-\d+-audio\.webm$/i.test(savedPath))
+				if (GUEST_MEDIA_FILE_NAME.test(path.basename(savedPath)))
 					return { success: true, path: savedPath };
 				return await finalizeStoredVideo(savedPath);
 			});
