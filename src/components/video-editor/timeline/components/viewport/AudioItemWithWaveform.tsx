@@ -32,7 +32,7 @@ export function AudioItemWithWaveform({
 			isSelected={isSelected}
 			onSelectId={onSelectAudio}
 			variant="audio"
-			disabled={item.audioFollowsScreen}
+			dragDisabled={item.audioFollowsScreen}
 			waveformPeaks={peaks}
 			waveformSegmentSpan={normalizedWaveformSpan}
 			waveformGain={Math.max(0, Math.min(1, item.audioGain ?? 1))}

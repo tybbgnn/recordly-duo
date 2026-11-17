@@ -1,3 +1,4 @@
+import { normalizeGuestAudioOffsetMs } from "./audio/projectGuestAudio";
 import type { ProjectEditorState } from "./projectPersistenceTypes";
 import { clamp, isFiniteNumber } from "./projectPersistenceUtils";
 import {
@@ -115,7 +116,17 @@ export function normalizeProjectOverlayRegions(editor: Partial<ProjectEditorStat
 						isFiniteNumber(region.guestSourceRange.endMs) &&
 						region.guestSourceRange.startMs >= 0 &&
 						region.guestSourceRange.endMs > region.guestSourceRange.startMs
-							? { guestSourceRange: region.guestSourceRange }
+							? {
+									guestSourceRange: region.guestSourceRange,
+									...(isFiniteNumber(region.guestAudioOffsetMs)
+										? {
+												guestAudioOffsetMs: normalizeGuestAudioOffsetMs(
+													region.guestAudioOffsetMs,
+													region.guestSourceRange,
+												),
+											}
+										: {}),
+								}
 							: {}),
 
 						startMs,

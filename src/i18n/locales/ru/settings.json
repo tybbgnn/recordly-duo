@@ -324,6 +324,9 @@
 	"audio": {
 		"title": "Аудио",
 		"volumeTitle": "Аудио",
+		"guestAudioOffset": "Синхронизация звука гостя",
+		"guestAudioEarlier": "на {{ms}} мс раньше",
+		"guestAudioLater": "на {{ms}} мс позже",
 		"volume": "Громкость",
 		"normalize": "Нормализовать",
 		"sourceTracksTitle": "Исходное аудио клипа",

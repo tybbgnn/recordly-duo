@@ -45,6 +45,9 @@ export interface SettingsPanelProps {
 	onClipDelete?: (id: string) => void;
 	selectedAudioId?: string | null;
 	selectedAudioVolume?: number | null;
+	selectedGuestAudioOffsetMs?: number;
+	guestAudioOffsetLimitMs?: number;
+	onGuestAudioOffsetChange?: (offset: number) => void;
 	selectedAudioNormalize?: boolean | null;
 	onAudioVolumeChange?: (volume: number) => void;
 	onAudioNormalizeChange?: (normalize: boolean) => void;

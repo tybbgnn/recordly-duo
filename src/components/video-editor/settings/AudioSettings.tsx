@@ -7,6 +7,9 @@ import { useSettingsTranslations } from "./useSettingsTranslations";
 
 export const audioSettingsKeys = [
 	"selectedAudioVolume",
+	"selectedGuestAudioOffsetMs",
+	"guestAudioOffsetLimitMs",
+	"onGuestAudioOffsetChange",
 	"selectedAudioNormalize",
 	"onAudioVolumeChange",
 	"onAudioNormalizeChange",
@@ -15,6 +18,9 @@ type Props = Pick<ResolvedSettingsPanelProps, (typeof audioSettingsKeys)[number]
 export function AudioSettings(props: Props) {
 	const {
 		selectedAudioVolume,
+		selectedGuestAudioOffsetMs,
+		guestAudioOffsetLimitMs = 0,
+		onGuestAudioOffsetChange,
 		selectedAudioNormalize,
 		onAudioVolumeChange,
 		onAudioNormalizeChange,
@@ -33,6 +39,7 @@ export function AudioSettings(props: Props) {
 					onClick={() => {
 						onAudioVolumeChange?.(1);
 						onAudioNormalizeChange?.(false);
+						onGuestAudioOffsetChange?.(0);
 					}}
 				>
 					{t("common.actions.reset", "Reset")}
@@ -47,6 +54,27 @@ export function AudioSettings(props: Props) {
 				onChange={(v) => onAudioVolumeChange?.(v)}
 				formatValue={(v) => `${Math.round(v * 100)}%`}
 			/>
+			{selectedGuestAudioOffsetMs !== undefined && guestAudioOffsetLimitMs > 0 && (
+				<SliderControl
+					label={tSettings("audio.guestAudioOffset", "Guest audio sync")}
+					value={selectedGuestAudioOffsetMs}
+					min={-guestAudioOffsetLimitMs}
+					max={guestAudioOffsetLimitMs}
+					step={10}
+					onChange={(value) => onGuestAudioOffsetChange?.(value)}
+					formatValue={(value) =>
+						value < 0
+							? tSettings("audio.guestAudioEarlier", "{{ms}} ms earlier", {
+									ms: -value,
+								})
+							: value > 0
+								? tSettings("audio.guestAudioLater", "{{ms}} ms later", {
+										ms: value,
+									})
+								: "0 ms"
+					}
+				/>
+			)}
 			<div className="flex items-center justify-between py-2">
 				<span className="text-xs text-muted-foreground">
 					{tSettings("audio.normalize", "Normalize")}

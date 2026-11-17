@@ -371,6 +371,9 @@
 	"audio": {
 		"title": "Audio",
 		"volumeTitle": "Audio",
+		"guestAudioOffset": "Audiosynchronisatie van de gast",
+		"guestAudioEarlier": "{{ms}} ms eerder",
+		"guestAudioLater": "{{ms}} ms later",
 		"volume": "Volume",
 		"normalize": "Normaliseren",
 		"sourceTracksTitle": "Bronaudio clip",
