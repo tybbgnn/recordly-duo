@@ -130,7 +130,7 @@ function tone(frequency: number) {
 	return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
 }
 
-export async function verifyDuoMp4() {
+export async function verifyDuoMp4(edited = false) {
 	const { ModernVideoExporter } = await import("@/lib/exporter/modernVideoExporter");
 	const [host, guest] = await Promise.all([solidVideo("#ff0000"), solidVideo("#00ff00")]);
 	const hostAudio = tone(440);
@@ -139,22 +139,22 @@ export async function verifyDuoMp4() {
 	const webcam = { ...DEFAULT_WEBCAM_OVERLAY, enabled: true, width: 30, height: 30, shadow: 0 };
 	try {
 		const results = [];
-		for (const guestVolume of [1, 0]) {
-			const exporter = new ModernVideoExporter({
+		for (const guestVolume of edited ? [1] : [1, 0]) {
+			const config = {
 				videoUrl: new URL("./fixtures/filmstrip.mp4", location.href).href,
 				width: 320,
 				height: 180,
 				frameRate: 10,
 				bitrate: 800_000,
-				backendPreference: "webcodecs",
-				encodingMode: "balanced",
+				backendPreference: "webcodecs" as const,
+				encodingMode: "balanced" as const,
 				wallpaper: "#202020",
 				zoomRegions: [],
 				showShadow: false,
 				shadowIntensity: 0,
 				backgroundBlur: 0,
 				cropRegion: { x: 0, y: 0, width: 1, height: 1 },
-				preferredRenderBackend: "webgl",
+				preferredRenderBackend: "webgl" as const,
 				showCursor: false,
 				webcamUrl: host,
 				webcam: { ...webcam, positionPreset: "bottom-right" },
@@ -162,6 +162,13 @@ export async function verifyDuoMp4() {
 					webcam: { ...webcam, positionPreset: "bottom-left", positionX: 0 },
 					segments: [{ startMs: 0, endMs: 400, videoPath: guest }],
 				},
+				...(edited
+					? {
+							clipRegions: [
+								{ id: "cut", startMs: 0, endMs: 300, sourceStartMs: 100, speed: 2 },
+							],
+						}
+					: {}),
 				audioRegions: [
 					{ id: "host", startMs: 0, endMs: 1000, audioPath: hostAudio, volume: 1 },
 					{
@@ -170,19 +177,36 @@ export async function verifyDuoMp4() {
 						endMs: 400,
 						audioPath: guestAudio,
 						volume: guestVolume,
+						guestSourceRange: { startMs: 0, endMs: 400 },
 					},
 				],
-			});
-			const result = await exporter.export();
-			if (!result.success || !result.blob)
-				throw new Error(result.error ?? "Duo export returned no MP4");
-			const decoded = await audioContext.decodeAudioData(await result.blob.arrayBuffer());
+			};
+			let blob: Blob;
+			if (edited) {
+				const { AudioProcessor } = await import("@/lib/exporter/audioEncoder");
+				blob = await new AudioProcessor().renderEditedAudioTrack(
+					config.videoUrl,
+					undefined,
+					undefined,
+					config.audioRegions,
+					undefined,
+					undefined,
+					undefined,
+					config.clipRegions,
+				);
+			} else {
+				const result = await new ModernVideoExporter(config).export();
+				if (!result.success || !result.blob)
+					throw new Error(result.error ?? "Duo export returned no MP4");
+				blob = result.blob;
+			}
+			const decoded = await audioContext.decodeAudioData(await blob.arrayBuffer());
 			const data = decoded.getChannelData(0);
 			const amplitude = (hz: number) => {
 				let sine = 0;
 				let cosine = 0;
-				const start = Math.floor(decoded.sampleRate * 0.1);
-				const end = Math.floor(decoded.sampleRate * 0.3);
+				const start = Math.floor(decoded.sampleRate * (edited ? 0.035 : 0.1));
+				const end = Math.floor(decoded.sampleRate * (edited ? 0.125 : 0.3));
 				for (let i = start; i < end; i++) {
 					const phase = (2 * Math.PI * hz * i) / decoded.sampleRate;
 					sine += data[i] * Math.sin(phase);
@@ -190,7 +214,11 @@ export async function verifyDuoMp4() {
 				}
 				return (Math.hypot(sine, cosine) * 2) / (end - start);
 			};
-			results.push({ mime: result.blob.type, host: amplitude(440), guest: amplitude(830) });
+			results.push({
+				mime: blob.type,
+				host: amplitude(440),
+				guest: amplitude(edited ? 1660 : 830),
+			});
 		}
 		return results;
 	} finally {

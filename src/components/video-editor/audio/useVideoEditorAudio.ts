@@ -1,3 +1,4 @@
+import { projectGuestAudio } from "./projectGuestAudio";
 import React, { useMemo } from "react";
 import type { SourceAudioTrackSettings } from "@/components/video-editor/audio/audioTypes";
 import { resolveSourceTrackRoutingPolicy } from "@/lib/exporter/sourceTrackRoutingPolicy";
@@ -113,8 +114,12 @@ export function useVideoEditorAudio({
 		setDefaultSourceAudioTrackSettings,
 	});
 
+	const playbackAudioRegions = useMemo(
+		() => projectGuestAudio(audioRegions, clipRegions.length ? clipRegions : undefined),
+		[audioRegions, clipRegions],
+	);
 	const { playSourceAudioPreview } = useAudioPreviewSync({
-		audioRegions,
+		audioRegions: playbackAudioRegions,
 		previewVolume,
 		isPlaying,
 		currentTime,
@@ -130,6 +135,7 @@ export function useVideoEditorAudio({
 	});
 
 	return {
+		playbackAudioRegions,
 		sourceAudioFallbackPaths,
 		sourceAudioFallbackStartDelayMsByPath,
 		previewSourceAudioFallbackPaths,

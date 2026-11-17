@@ -581,6 +581,11 @@ export type {
 } from "@/components/video-editor/audio/audioTypes";
 
 export interface AudioRegion {
+	/** Time range of a recorded guest segment on the original screen clock. */
+	guestSourceRange?: { startMs: number; endMs: number };
+	/** Playback-only values after mapping source time onto an edited sequence. */
+	sourceOffsetMs?: number;
+	playbackRate?: number;
 	id: string;
 	startMs: number;
 	endMs: number;

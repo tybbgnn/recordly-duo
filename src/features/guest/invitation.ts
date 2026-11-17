@@ -6,12 +6,13 @@ export interface GuestInvitation {
 }
 
 export function createGuestInvitation(): GuestInvitation {
-	const token = () =>
-		Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+	const token = (bytes = 16) =>
+		Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) =>
 			b.toString(16).padStart(2, "0"),
 		).join("");
 	return {
-		room: `recordly_${token()}`,
+		// The hosted guest page truncates room IDs longer than 30 characters.
+		room: `rl${token(14)}`,
 		hostStreamId: `host_${token()}`,
 		guestStreamId: `guest_${token()}`,
 		password: token(),

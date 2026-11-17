@@ -95,6 +95,13 @@ export function buildTimelineItems(params: {
 		label: getAudioLabel(region),
 		audioPath: region.audioPath,
 		audioGain: region.volume,
+		...(region.guestSourceRange
+			? {
+					audioFollowsScreen: true,
+					audioSourceOffsetMs: region.sourceOffsetMs,
+					audioPlaybackRate: region.playbackRate,
+				}
+			: {}),
 		audioNormalize: Boolean(region.normalize),
 		variant: "audio",
 	}));

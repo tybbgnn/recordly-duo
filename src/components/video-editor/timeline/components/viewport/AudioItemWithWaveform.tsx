@@ -21,8 +21,9 @@ export function AudioItemWithWaveform({
 	const { peaks } = useTimelineAudioPeaks(item.audioPath ?? null);
 	const normalizedWaveformSpan = useMemo(() => {
 		const duration = Math.max(0, waveformSpan.end - waveformSpan.start);
-		return { start: 0, end: duration };
-	}, [waveformSpan.end, waveformSpan.start]);
+		const start = item.audioSourceOffsetMs ?? 0;
+		return { start, end: start + duration * (item.audioPlaybackRate ?? 1) };
+	}, [waveformSpan.end, waveformSpan.start, item.audioSourceOffsetMs, item.audioPlaybackRate]);
 	return (
 		<Item
 			id={item.id}
@@ -31,6 +32,7 @@ export function AudioItemWithWaveform({
 			isSelected={isSelected}
 			onSelectId={onSelectAudio}
 			variant="audio"
+			disabled={item.audioFollowsScreen}
 			waveformPeaks={peaks}
 			waveformSegmentSpan={normalizedWaveformSpan}
 			waveformGain={Math.max(0, Math.min(1, item.audioGain ?? 1))}

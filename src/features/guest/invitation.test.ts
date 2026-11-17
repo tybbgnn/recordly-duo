@@ -7,7 +7,7 @@ describe("guest invitations", () => {
 		const b = createGuestInvitation();
 		expect(a).not.toEqual(b);
 		expect(new Set(Object.values(a)).size).toBe(4);
-		expect(a.room).toMatch(/^recordly_[a-f0-9]{32}$/);
+		expect(a.room).toMatch(/^rl[a-f0-9]{28}$/);
 	});
 	it("publishes the guest and subscribes only to the host in the matching room", () => {
 		const invite = createGuestInvitation();

@@ -110,6 +110,14 @@ export function normalizeProjectOverlayRegions(editor: Partial<ProjectEditorStat
 
 					return {
 						id: region.id,
+						...(region.guestSourceRange &&
+						isFiniteNumber(region.guestSourceRange.startMs) &&
+						isFiniteNumber(region.guestSourceRange.endMs) &&
+						region.guestSourceRange.startMs >= 0 &&
+						region.guestSourceRange.endMs > region.guestSourceRange.startMs
+							? { guestSourceRange: region.guestSourceRange }
+							: {}),
+
 						startMs,
 						endMs,
 						audioPath: typeof region.audioPath === "string" ? region.audioPath : "",

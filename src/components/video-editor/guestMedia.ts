@@ -58,6 +58,7 @@ export function guestMediaFromRecording(segments: GuestSegment[]) {
 		startMs: segment.startMs,
 		endMs: segment.endMs,
 		audioPath: segment.audioPath,
+		guestSourceRange: { startMs: segment.startMs, endMs: segment.endMs },
 		volume: 1,
 		trackIndex: 0,
 	}));
