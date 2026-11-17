@@ -1,5 +1,6 @@
 import { RecordingFileWriter } from "@/hooks/recordingFileWriter";
 import type { GuestSegment } from "@/types/guestRecording";
+import { createClockedGuestVideo } from "./clockedGuestVideo";
 import type { GuestSession } from "./GuestSession";
 
 interface Capture {
@@ -81,11 +82,23 @@ export class GuestRecorder {
 		const startMs = this.clock();
 		let endMs = startMs;
 		const index = this.sequence++;
-		const video = new MediaRecorder(new MediaStream([videoTrack]), {
-			mimeType: videoMime,
-			videoBitsPerSecond: 8_000_000,
-		});
 		const audio = new MediaRecorder(new MediaStream([audioTrack]), { mimeType: audioMime });
+		const videoCapture = createClockedGuestVideo(videoTrack, (error) => {
+			videoInputFailed = true;
+			this.reportError(String(error));
+			stop();
+		});
+		let video: MediaRecorder;
+		try {
+			video = new MediaRecorder(new MediaStream([videoCapture.track]), {
+				mimeType: videoMime,
+				videoBitsPerSecond: 8_000_000,
+			});
+		} catch (error) {
+			videoCapture.stop();
+			throw error;
+		}
+		let videoInputFailed = false;
 		let stopped = false;
 		const stop = () => {
 			if (stopped) return;
@@ -93,6 +106,7 @@ export class GuestRecorder {
 			endMs = this.clock();
 			for (const recorder of [video, audio])
 				if (recorder.state !== "inactive") recorder.stop();
+			videoCapture.stop();
 		};
 		const startupFailures: Array<(error: unknown) => void> = [];
 		const record = (recorder: MediaRecorder, kind: string) =>
@@ -121,7 +135,7 @@ export class GuestRecorder {
 					stop();
 					try {
 						const result = await writer.finish(Math.max(0, endMs - startMs));
-						if (failed || !result.success || !result.path)
+						if (failed || videoInputFailed || !result.success || !result.path)
 							throw new Error(
 								result.message ||
 									result.error ||

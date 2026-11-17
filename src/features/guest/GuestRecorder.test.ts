@@ -2,6 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GuestRecorder } from "./GuestRecorder";
 import type { GuestSession, GuestSnapshot } from "./GuestSession";
 
+const { stopVideoCapture } = vi.hoisted(() => ({ stopVideoCapture: vi.fn() }));
+vi.mock("./clockedGuestVideo", () => ({
+	createClockedGuestVideo: (track: MediaStreamTrack) => ({ track, stop: stopVideoCapture }),
+}));
+
 const written: { name: string; duration?: number }[] = [];
 vi.mock("@/hooks/recordingFileWriter", () => ({
 	RecordingFileWriter: class {
@@ -86,6 +91,7 @@ function fixture() {
 }
 beforeEach(() => {
 	written.length = 0;
+	stopVideoCapture.mockClear();
 	vi.stubGlobal("MediaStream", FakeStream);
 	vi.stubGlobal("MediaRecorder", FakeRecorder);
 });
@@ -107,6 +113,7 @@ describe("guest recording timeline", () => {
 		]);
 		expect(segments[0].videoPath).not.toBe(segments[1].videoPath);
 		expect(written.map((s) => s.duration)).toEqual([90, 90, 200, 200]);
+		expect(stopVideoCapture).toHaveBeenCalledTimes(2);
 		expect(f.error).not.toHaveBeenCalled();
 	});
 	it("uses the host clock across pause and ignores reconnect until resumed", async () => {
