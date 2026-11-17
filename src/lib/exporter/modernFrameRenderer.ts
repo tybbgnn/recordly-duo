@@ -4,6 +4,7 @@ import { FrameAnnotations } from "./modernFrameAnnotations";
 import { FrameBackground } from "./modernFrameBackground";
 import { FrameBackgroundPlayback } from "./modernFrameBackgroundPlayback";
 import { FrameCaptions } from "./modernFrameCaptions";
+import { FrameGuestCamera } from "./modernFrameGuestCamera";
 import { FrameGeometry } from "./modernFrameGeometry";
 import { destroyFrameRenderer } from "./modernFrameLifecycle";
 import { FrameMotion } from "./modernFrameMotion";
@@ -49,6 +50,7 @@ export class FrameRenderer implements FrameRenderContext {
 	readonly webcam: FrameWebcam;
 	readonly motion: FrameMotion;
 	readonly geometry: FrameGeometry;
+	private guestCamera: FrameGuestCamera | null = null;
 
 	constructor(config: FrameRenderConfig) {
 		this.config = config;
@@ -68,6 +70,20 @@ export class FrameRenderer implements FrameRenderContext {
 
 	async initialize(): Promise<void> {
 		await this.scene.initialize();
+		if (
+			this.config.guestCamera?.webcam.enabled &&
+			this.config.guestCamera.segments.length &&
+			this.scene.overlayContainer
+		) {
+			this.guestCamera = new FrameGuestCamera(this, this.scene.overlayContainer);
+			// Keep camera layers below captions and annotations.
+			const overlay = this.scene.overlayContainer;
+			if (this.scene.webcamRootContainer)
+				overlay.setChildIndex(
+					overlay.children[overlay.children.length - 1],
+					overlay.getChildIndex(this.scene.webcamRootContainer) + 1,
+				);
+		}
 	}
 
 	async renderFrame(
@@ -103,6 +119,7 @@ export class FrameRenderer implements FrameRenderContext {
 			}
 			if (this.scene.webcamRootContainer) this.scene.webcamRootContainer.visible = false;
 			this.webcam.webcamMotionBlur.reset();
+			this.guestCamera?.hide();
 			if (this.scene.captionContainer) this.scene.captionContainer.visible = false;
 			// Gap frames must bypass canvas annotation compositing as well as Pixi layers.
 			this.annotations.outputCanvasOverride = null;
@@ -202,6 +219,7 @@ export class FrameRenderer implements FrameRenderContext {
 		this.annotations.updateAnnotationLayer(timeMs);
 		this.captions.updateCaptionLayer(timestamp / 1000);
 		this.webcam.updateWebcamOverlay(this.currentVideoTime, timeMs);
+		await this.guestCamera?.update(this.currentVideoTime, timeMs);
 		await this.annotations.renderOutput(timeMs);
 	}
 
@@ -239,7 +257,15 @@ export class FrameRenderer implements FrameRenderContext {
 		return this.scene.rendererBackend;
 	}
 
+	cancelPendingMedia(): void {
+		this.guestCamera?.cancelPendingMedia();
+		this.webcamMedia.webcamForwardFrameSource?.cancel();
+		this.backgroundPlayback.backgroundForwardFrameSource?.cancel();
+	}
+
 	destroy(): void {
+		this.guestCamera?.destroy();
+		this.guestCamera = null;
 		destroyFrameRenderer(this);
 	}
 }
