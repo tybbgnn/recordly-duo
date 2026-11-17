@@ -663,10 +663,19 @@ export async function loadProjectFromPath(projectPath: string, isCurrent = () =>
 	const editorObj = projectObj?.editor as Record<string, unknown> | undefined;
 	const audioTracks = editorObj?.audioTracks as { sourcePath?: unknown }[] | undefined;
 	const audioRegions = editorObj?.audioRegions as { audioPath?: unknown }[] | undefined;
+	const guestCamera = editorObj?.guestCamera as
+		| { segments?: { videoPath?: unknown }[] }
+		| undefined;
 	const approvedProjectPaths: Array<string | null | undefined> = [
 		mediaSources.videoPath,
 		mediaSources.webcamPath,
 	];
+	if (Array.isArray(guestCamera?.segments)) {
+		for (const segment of guestCamera.segments) {
+			if (typeof segment?.videoPath === "string")
+				approvedProjectPaths.push(segment.videoPath);
+		}
+	}
 	if (Array.isArray(audioTracks)) {
 		for (const track of audioTracks) {
 			if (typeof track?.sourcePath === "string") {

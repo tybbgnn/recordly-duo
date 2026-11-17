@@ -1,3 +1,4 @@
+import { normalizeGuestCamera } from "./guestMedia";
 import { normalizeCursorIdleHideSettings } from "./videoPlayback/cursorIdleVisibility";
 import { DEFAULT_WALLPAPER_PATH } from "@/lib/wallpapers";
 import { ASPECT_RATIOS, type AspectRatio, isCustomAspectRatio } from "@/utils/aspectRatioUtils";
@@ -210,6 +211,7 @@ export function normalizeProjectEditor(editor: Partial<ProjectEditorState>): Pro
 		autoCaptions: normalizedAutoCaptions,
 		autoCaptionSettings: normalizedAutoCaptionSettings,
 		webcam: normalizeProjectWebcam(editor),
+		...(editor.guestCamera ? { guestCamera: normalizeGuestCamera(editor.guestCamera) } : {}),
 		sourceAudioTrackSettingsByClip:
 			editor.sourceAudioTrackSettingsByClip &&
 			typeof editor.sourceAudioTrackSettingsByClip === "object"

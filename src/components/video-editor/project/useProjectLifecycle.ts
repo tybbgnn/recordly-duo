@@ -206,6 +206,7 @@ export function useProjectLifecycle(input: Input) {
 						)),
 			};
 			appearance.setWebcam(webcam);
+			appearance.setGuestCamera(editor.guestCamera ?? null);
 			timeline.setZoomRegions(editor.zoomRegions);
 			timeline.setTrimRegions(editor.trimRegions);
 			timeline.setClipRegions(editor.clipRegions);
@@ -370,6 +371,7 @@ export function useProjectLifecycle(input: Input) {
 		const current = inputRef.current;
 		const { timeline, refs } = current;
 		current.project.setOpenedSavedProject(false);
+		current.appearance.setGuestCamera(null);
 		timeline.setZoomRegions([]);
 		timeline.setTrimRegions([]);
 		timeline.setClipRegions([]);

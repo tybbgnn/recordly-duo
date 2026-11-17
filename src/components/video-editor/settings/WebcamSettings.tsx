@@ -225,7 +225,7 @@ export function WebcamSettings({
 			>
 				<Label>{tSettings("effects.showWebcam", "Show webcam")}</Label>
 			</Switch>
-			{advanced && (
+			{advanced && onUploadWebcam && (
 				<div className="flex min-w-0 items-center gap-2.5" data-webcam-source>
 					<WebcamSourceButton
 						sourcePath={webcam.sourcePath}

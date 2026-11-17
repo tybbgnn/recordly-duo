@@ -97,6 +97,7 @@ export function EditorVideoPreview({
 			padding={appearance.padding}
 			cropRegion={appearance.cropRegion}
 			webcam={appearance.webcam}
+			guestCamera={appearance.guestCamera}
 			webcamVideoPath={
 				appearance.webcam.sourcePath ? appearance.resolvedWebcamVideoUrl : null
 			}

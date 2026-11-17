@@ -1170,8 +1170,9 @@ export function registerProjectHandlers() {
 			const guestSegments =
 				session.guestSegments === undefined
 					? previous?.videoPath === normalizedVideoPath
-						? previous.guestSegments
-						: undefined
+						? (previous.guestSegments ??
+							(await resolveRecordingSession(normalizedVideoPath))?.guestSegments)
+						: (await resolveRecordingSession(normalizedVideoPath))?.guestSegments
 					: await resolveGuestSegments(normalizedVideoPath, session.guestSegments, false);
 			setCurrentVideoPath(normalizedVideoPath);
 			setCurrentRecordingSession({

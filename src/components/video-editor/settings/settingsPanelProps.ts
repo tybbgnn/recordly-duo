@@ -122,6 +122,10 @@ export interface SettingsPanelProps {
 	webcamPreviewCurrentTime?: number;
 	webcamPreviewPlaying?: boolean;
 	onWebcamChange?: (webcam: WebcamOverlaySettings) => void;
+	guestWebcam?: WebcamOverlaySettings;
+	guestWebcamPreviewSrc?: string | null;
+	guestWebcamPreviewTime?: number;
+	onGuestWebcamChange?: (webcam: WebcamOverlaySettings) => void;
 	onUploadWebcam?: () => void;
 	onClearWebcam?: () => void;
 	padding?: Padding;

@@ -1,3 +1,4 @@
+import type { GuestCamera } from "./guestMedia";
 import type { SourceAudioTrackSettings } from "@/components/video-editor/audio/audioTypes";
 import { type AspectRatio } from "@/utils/aspectRatioUtils";
 import {
@@ -71,6 +72,7 @@ export interface ProjectEditorState {
 	autoCaptions: CaptionCue[];
 	autoCaptionSettings: AutoCaptionSettings;
 	webcam: WebcamOverlaySettings;
+	guestCamera?: GuestCamera | null;
 	aspectRatio: AspectRatio;
 	sourceAudioTrackSettingsByClip?: Record<string, SourceAudioTrackSettings>;
 	defaultSourceAudioTrackSettings?: SourceAudioTrackSettings;

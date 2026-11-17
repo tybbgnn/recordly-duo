@@ -444,3 +444,35 @@ describe("legacy motion preset compatibility", () => {
 		});
 	});
 });
+
+it("preserves guest camera ranges independently of guest audio edits", async () => {
+	const { guestMediaFromRecording } = await import("./guestMedia");
+	const { guest, audio } = guestMediaFromRecording([
+		{ startMs: 20, endMs: 1200, videoPath: "/guest-0.webm", audioPath: "/guest-0-audio.webm" },
+		{
+			startMs: 2400,
+			endMs: 2800,
+			videoPath: "/guest-1.webm",
+			audioPath: "/guest-1-audio.webm",
+		},
+	]);
+	expect(guest).not.toBeNull();
+	guest!.webcam.mirror = true;
+	audio[0].volume = 0;
+	const reopened = normalizeProjectEditor(
+		JSON.parse(JSON.stringify({ guestCamera: guest, audioRegions: audio })),
+	);
+	expect(reopened.guestCamera?.segments).toEqual([
+		{ startMs: 20, endMs: 1200, videoPath: "/guest-0.webm" },
+		{ startMs: 2400, endMs: 2800, videoPath: "/guest-1.webm" },
+	]);
+	expect(reopened.guestCamera?.webcam).toMatchObject({
+		enabled: true,
+		mirror: true,
+		positionPreset: "bottom-left",
+	});
+	expect(reopened.audioRegions).toMatchObject([
+		{ audioPath: "/guest-0-audio.webm", volume: 0 },
+		{ audioPath: "/guest-1-audio.webm", volume: 1 },
+	]);
+});

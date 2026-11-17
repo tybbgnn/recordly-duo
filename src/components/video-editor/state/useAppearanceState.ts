@@ -1,3 +1,4 @@
+import type { GuestCamera } from "../guestMedia";
 import {
 	type Dispatch,
 	type SetStateAction,
@@ -143,6 +144,7 @@ export function useAppearanceState(preferences: EditorPreferences) {
 	const [webcam, setWebcam] = useState<WebcamOverlaySettings>(
 		preferences.webcam ?? DEFAULT_WEBCAM_OVERLAY,
 	);
+	const [guestCamera, setGuestCamera] = useState<GuestCamera | null>(null);
 	const [resolvedWebcamVideoUrl, setResolvedWebcamVideoUrl] = useState<string | null>(null);
 
 	return {
@@ -230,6 +232,8 @@ export function useAppearanceState(preferences: EditorPreferences) {
 		setCropRegion,
 		webcam,
 		setWebcam,
+		guestCamera,
+		setGuestCamera,
 		resolvedWebcamVideoUrl,
 		setResolvedWebcamVideoUrl,
 	};
