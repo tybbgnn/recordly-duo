@@ -26,6 +26,7 @@ export async function resolveGuestSegments(
 			const {
 				startMs,
 				endMs,
+				videoEndMs,
 				videoPath: guestVideo,
 				audioPath,
 			} = value as Partial<GuestSegment>;
@@ -57,7 +58,18 @@ export async function resolveGuestSegments(
 				}),
 			);
 			return paths[0] && paths[1]
-				? { startMs, endMs, videoPath: paths[0], audioPath: paths[1] }
+				? {
+						startMs,
+						endMs,
+						videoPath: paths[0],
+						audioPath: paths[1],
+						...(typeof videoEndMs === "number" &&
+						Number.isFinite(videoEndMs) &&
+						videoEndMs > startMs &&
+						videoEndMs <= endMs
+							? { videoEndMs }
+							: {}),
+					}
 				: null;
 		}),
 	);

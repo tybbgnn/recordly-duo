@@ -1,7 +1,11 @@
 import { useCallback } from "react";
 import { toast } from "@/components/ui/toast";
 import { useGuestSnapshot } from "@/features/guest/GuestControls";
-import { getGuestCallCamera, useGuestRecording } from "@/features/guest/useGuestRecording";
+import {
+	getGuestCallCamera,
+	getGuestCallMicrophone,
+	useGuestRecording,
+} from "@/features/guest/useGuestRecording";
 import { useRecorderCaptureSetup } from "./useRecorderCaptureSetup";
 import { useRecorderClock } from "./useRecorderClock";
 import { useRecorderControls } from "./useRecorderControls";
@@ -120,7 +124,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	const context = { ...services, ...setup };
 	const stop = useRecorderStop(context, guestCapture.stop);
 	useRecorderSubscriptions({ ...context, ...stop });
-	const startup = useRecorderStartup(context);
+	const startup = useRecorderStartup(context, getGuestCallMicrophone);
 	const controls = useRecorderControls({ ...context, ...stop, ...startup }, guestCapture.stop);
 	const {
 		recording,

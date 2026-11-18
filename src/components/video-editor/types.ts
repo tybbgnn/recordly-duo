@@ -583,6 +583,8 @@ export type {
 export interface AudioRegion {
 	/** Time range of a recorded guest segment on the original screen clock. */
 	guestSourceRange?: { startMs: number; endMs: number };
+	/** Advance (negative) or delay (positive) a guest recording segment. */
+	guestAudioOffsetMs?: number;
 	/** Playback-only values after mapping source time onto an edited sequence. */
 	sourceOffsetMs?: number;
 	playbackRate?: number;

@@ -164,6 +164,17 @@
 	background: var(--separator);
 }
 
+.hudBarAnchor {
+	position: relative;
+}
+
+.guestPanel {
+	position: absolute;
+	bottom: 100%;
+	left: 50%;
+	transform: translateX(-50%);
+}
+
 .webcamHudDock {
 	position: absolute;
 	z-index: 1;

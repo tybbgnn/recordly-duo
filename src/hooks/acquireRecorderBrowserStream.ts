@@ -35,10 +35,12 @@ export async function acquireRecorderBrowserStream(
 	{
 		selectedSource,
 		nativeWindowsCaptureStartFailed,
+		callMicrophone,
 		onPortalCapture,
 	}: {
 		selectedSource: ProcessedDesktopSource;
 		nativeWindowsCaptureStartFailed: boolean;
+		callMicrophone?: MediaStreamTrack;
 		onPortalCapture: (usingPortal: boolean) => void;
 	},
 ) {
@@ -155,12 +157,14 @@ export async function acquireRecorderBrowserStream(
 
 		if (microphoneEnabled) {
 			try {
-				microphoneStream.current = await navigator.mediaDevices.getUserMedia(
-					createProcessedMicrophoneConstraints(
-						microphoneDeviceId,
-						browserMicrophoneProfile.current,
-					),
-				);
+				microphoneStream.current = callMicrophone
+					? new MediaStream([callMicrophone.clone()])
+					: await navigator.mediaDevices.getUserMedia(
+							createProcessedMicrophoneConstraints(
+								microphoneDeviceId,
+								browserMicrophoneProfile.current,
+							),
+						);
 			} catch (audioError) {
 				console.warn("Failed to get microphone access:", audioError);
 				alert(

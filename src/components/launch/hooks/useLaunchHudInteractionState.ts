@@ -156,6 +156,18 @@ export function useLaunchHudInteractionState({
 				return;
 			}
 
+			// The bar can receive a leave after the last forwarded move into a sibling surface.
+			if (
+				isPointerOverHudSurface(
+					getHudInteractiveBounds(document),
+					event.clientX,
+					event.clientY,
+				)
+			) {
+				handleHudMouseEnter();
+				return;
+			}
+
 			isMouseOverHudRef.current = false;
 
 			if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -178,6 +190,7 @@ export function useLaunchHudInteractionState({
 			isWebcamPreviewDraggingRef,
 			webcamPreviewDragStartRef,
 			setIgnoring,
+			handleHudMouseEnter,
 		],
 	);
 

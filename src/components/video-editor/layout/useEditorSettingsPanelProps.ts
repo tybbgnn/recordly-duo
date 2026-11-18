@@ -1,12 +1,13 @@
-import { useGuestCameraSource } from "../hooks/useGuestCameraSource";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
+import { getGuestAudioOffsetLimitMs } from "../audio/projectGuestAudio";
 import { useClipAudioReset } from "../audio/useClipAudioReset";
 import type { useAutoCaptionController } from "../captions/useAutoCaptionController";
 import type { useAnnotationRegionCommands } from "../hooks/useAnnotationRegionCommands";
 import type { useAudioRegionCommands } from "../hooks/useAudioRegionCommands";
 import type { useCaptionCommands } from "../hooks/useCaptionCommands";
 import type { useClipRegionCommands } from "../hooks/useClipRegionCommands";
+import { useGuestCameraSource } from "../hooks/useGuestCameraSource";
 import type { useZoomRegionCommands } from "../hooks/useZoomRegionCommands";
 import { SettingsPanel } from "../SettingsPanel";
 import type { useAppearanceState } from "../state/useAppearanceState";
@@ -108,6 +109,13 @@ export function useEditorSettingsPanelProps(input: Input): ComponentProps<typeof
 		onClipDelete: clipCommands.handleClipDelete,
 		selectedAudioId: timeline.selectedAudioId,
 		selectedAudioVolume: selectedAudio?.volume ?? null,
+		selectedGuestAudioOffsetMs: selectedAudio?.guestSourceRange
+			? (selectedAudio.guestAudioOffsetMs ?? 0)
+			: undefined,
+		guestAudioOffsetLimitMs: selectedAudio?.guestSourceRange
+			? getGuestAudioOffsetLimitMs(selectedAudio.guestSourceRange)
+			: 0,
+		onGuestAudioOffsetChange: audioCommands.handleGuestAudioOffsetChange,
 		selectedAudioNormalize:
 			selectedAudio?.normalize ?? (timeline.selectedAudioId ? false : null),
 		onAudioVolumeChange: audioCommands.handleAudioVolumeChange,

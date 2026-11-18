@@ -20,6 +20,7 @@ it("restores both guest tracks and their source-time range after closing the ses
 			audioPath: path.join(root, "recording-2-guest-0-audio.webm"),
 			startMs: 800,
 			endMs: 2500,
+			videoEndMs: 2000,
 		};
 		await Promise.all(
 			[videoPath, segment.videoPath, segment.audioPath].map((file) => fs.writeFile(file, "")),

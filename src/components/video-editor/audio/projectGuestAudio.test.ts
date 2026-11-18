@@ -37,3 +37,25 @@ it("remaps guest sound to the retained screen footage through cuts, reordering a
 		music,
 	]);
 });
+
+it.each([
+	[-240, 0, 880, 240],
+	[180, 90, 1000, 0],
+])("projects a %d ms sync adjustment inside the recorded segment", (offset, startMs, endMs, sourceOffsetMs) => {
+	const guest = {
+		id: "guest",
+		audioPath: "guest.webm",
+		volume: 0.5,
+		startMs: 1000,
+		endMs: 3000,
+		guestSourceRange: { startMs: 1000, endMs: 3000 },
+		guestAudioOffsetMs: offset,
+	};
+	const clip = { id: "clip", startMs: 0, endMs: 1000, sourceStartMs: 1000, speed: 2 };
+	expect(projectGuestAudio([guest], [clip])).toMatchObject([
+		{ startMs, endMs, sourceOffsetMs, playbackRate: 2, volume: 0.5 },
+	]);
+	expect(projectGuestAudio([guest])).toMatchObject([
+		{ startMs: 1000 + startMs * 2, endMs: 1000 + endMs * 2, sourceOffsetMs },
+	]);
+});

@@ -1,6 +1,7 @@
 import type { User } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadAppSetting, saveAppSetting } from "@/lib/appSettings";
+import { LOCAL_RECORDING_BUILD } from "@/lib/localRecordingBuild";
 import { hasRequiredRecordingPermissions } from "@/lib/recordingPermissions";
 import { RecordingPermissionsDialog } from "./RecordingPermissionsDialog";
 import { RecordlySignInDialog } from "./RecordlySignInDialog";
@@ -81,6 +82,16 @@ export function OnboardingController({
 
 	useEffect(() => {
 		if (!ready) return;
+		if (LOCAL_RECORDING_BUILD) {
+			if (
+				!standalone &&
+				!checked.current &&
+				loadAppSetting<boolean>("recordly.onboarding.permissionsRequested") === true
+			) {
+				openWindow(false);
+			}
+			return;
+		}
 		if (checked.current && (preview || standalone)) return;
 		if (!standalone) {
 			// A preview dismissal survives renderer/window recreation without marking
@@ -142,7 +153,7 @@ export function OnboardingController({
 	);
 
 	const finishPermissions = () => {
-		if ((!preview && !user) || finishingPermissions.current) return;
+		if ((!LOCAL_RECORDING_BUILD && !preview && !user) || finishingPermissions.current) return;
 		finishingPermissions.current = true;
 		let restorePermissionsRequest = false;
 		let previousPreviewDismissal: boolean | null = null;
@@ -186,11 +197,12 @@ export function OnboardingController({
 	if (standalone && startWithPermissions && !preview && !ready) return null;
 
 	if (
-		startWithPermissions &&
-		!preview &&
-		user &&
-		loadAppSetting<boolean>(SEEN_KEY) === true &&
-		(standalone || inlineFallback)
+		(LOCAL_RECORDING_BUILD && (standalone || inlineFallback)) ||
+		(startWithPermissions &&
+			!preview &&
+			user &&
+			loadAppSetting<boolean>(SEEN_KEY) === true &&
+			(standalone || inlineFallback))
 	)
 		return (
 			<RecordingPermissionsDialog
