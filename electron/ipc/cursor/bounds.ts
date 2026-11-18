@@ -18,6 +18,7 @@ import { parseWindowId } from "../utils";
 import { resolveWindowsWindowBounds } from "../windowsWindowControl";
 
 const execFileAsync = promisify(execFile);
+let pendingNativeMacWindowSources: Promise<NativeMacWindowSource[]> | null = null;
 
 export async function getNativeMacWindowSources(options?: { maxAgeMs?: number }) {
 	if (process.platform !== "darwin") {
@@ -30,32 +31,46 @@ export async function getNativeMacWindowSources(options?: { maxAgeMs?: number })
 		return cachedNativeMacWindowSources;
 	}
 
-	try {
-		const binaryPath = await ensureNativeWindowListBinary();
-		const { stdout } = await execFileAsync(binaryPath, [], {
-			timeout: 30000,
-			maxBuffer: 10 * 1024 * 1024,
-		});
+	if (pendingNativeMacWindowSources) return pendingNativeMacWindowSources;
 
-		const parsed = JSON.parse(stdout);
-		if (!Array.isArray(parsed)) {
-			return [] as NativeMacWindowSource[];
-		}
+	pendingNativeMacWindowSources = (async () => {
+		try {
+			const binaryPath = await ensureNativeWindowListBinary();
+			const enumeration = execFileAsync(binaryPath, [], {
+				timeout: 30000,
+				maxBuffer: 10 * 1024 * 1024,
+			});
+			const stopEnumeration = () => enumeration.child.kill();
+			process.once("exit", stopEnumeration);
+			const { stdout } = await enumeration.finally(() => {
+				process.removeListener("exit", stopEnumeration);
+			});
 
-		const entries = parsed.filter((entry: unknown): entry is NativeMacWindowSource => {
-			if (!entry || typeof entry !== "object") {
-				return false;
+			const parsed = JSON.parse(stdout);
+			if (!Array.isArray(parsed)) {
+				return [] as NativeMacWindowSource[];
 			}
 
-			const candidate = entry as Partial<NativeMacWindowSource>;
-			return typeof candidate.id === "string" && typeof candidate.name === "string";
-		});
+			const entries = parsed.filter((entry: unknown): entry is NativeMacWindowSource => {
+				if (!entry || typeof entry !== "object") {
+					return false;
+				}
 
-		setCachedNativeMacWindowSources(entries);
-		setCachedNativeMacWindowSourcesAtMs(now);
-		return entries;
-	} catch {
-		return cachedNativeMacWindowSources ?? ([] as NativeMacWindowSource[]);
+				const candidate = entry as Partial<NativeMacWindowSource>;
+				return typeof candidate.id === "string" && typeof candidate.name === "string";
+			});
+
+			setCachedNativeMacWindowSources(entries);
+			setCachedNativeMacWindowSourcesAtMs(Date.now());
+			return entries;
+		} catch {
+			return cachedNativeMacWindowSources ?? ([] as NativeMacWindowSource[]);
+		}
+	})();
+	try {
+		return await pendingNativeMacWindowSources;
+	} finally {
+		pendingNativeMacWindowSources = null;
 	}
 }
 
@@ -69,9 +84,14 @@ export async function getNativeMacWindowsFrontToBack(options?: {
 
 	try {
 		const binaryPath = await ensureNativeWindowListBinary();
-		const { stdout } = await execFileAsync(binaryPath, ["--z-order"], {
+		const enumeration = execFileAsync(binaryPath, ["--z-order"], {
 			timeout: 10000,
 			maxBuffer: 10 * 1024 * 1024,
+		});
+		const stopEnumeration = () => enumeration.child.kill();
+		process.once("exit", stopEnumeration);
+		const { stdout } = await enumeration.finally(() => {
+			process.removeListener("exit", stopEnumeration);
 		});
 		const parsed: unknown = JSON.parse(stdout);
 		if (!Array.isArray(parsed)) {
