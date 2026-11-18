@@ -126,6 +126,7 @@ it
 				await new Promise((resolve) => setTimeout(resolve, 25));
 			expect(isAlive()).toBe(false);
 		} finally {
+			pid ??= Number(await readFile(launches, "utf8").catch(() => "")) || undefined;
 			if (pid) {
 				try {
 					process.kill(pid);
