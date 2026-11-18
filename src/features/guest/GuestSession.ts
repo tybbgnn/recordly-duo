@@ -88,8 +88,9 @@ export class GuestSession {
 		if (!sdk || !shareVideo || this.snapshot.screenShare !== "on") return;
 		this.update({ screenShare: "stopping" });
 		shareVideo.removeEventListener("ended", this.onShareEnded);
-		shareVideo.stop();
-		this.shareVideo = null;
+		// Stop exposing the screen immediately, but leave the track in the sender
+		// until the camera takes its place.
+		shareVideo.enabled = false;
 		let video: MediaStreamTrack | undefined;
 		try {
 			const camera = this.snapshot.localStream?.getVideoTracks()[0];
@@ -97,18 +98,29 @@ export class GuestSession {
 				throw new Error("Host camera is unavailable.");
 			video = camera.clone();
 			await sdk.replaceTrack(shareVideo, video);
-		} catch (error) {
-			video?.stop();
 			if (generation !== this.generation) return;
-			this.update({ screenShare: "off" });
+			this.outboundVideo = video;
+			// SDK 1.6.2 logs individual sender failures without throwing. Repair any
+			// sender still pointing at the old screen before confirming the switch.
+			for (const connection of sdk.connections.values()) {
+				const publisher = connection.publisher as { pc?: RTCPeerConnection } | undefined;
+				const sender = publisher?.pc
+					?.getSenders()
+					.find((item) => item.track === shareVideo);
+				if (sender) await sender.replaceTrack(video);
+				if (generation !== this.generation) return;
+			}
+		} catch (error) {
+			if (generation !== this.generation) return;
 			throw error;
+		} finally {
+			shareVideo.stop();
+			if (this.outboundVideo !== video) video?.stop();
+			if (generation === this.generation) {
+				this.shareVideo = null;
+				this.update({ screenShare: "off" });
+			}
 		}
-		if (generation !== this.generation) {
-			video.stop();
-			return;
-		}
-		this.outboundVideo = video;
-		this.update({ screenShare: "off" });
 	}
 	async open(cameraId?: string, microphoneId?: string) {
 		const closing = this.close();

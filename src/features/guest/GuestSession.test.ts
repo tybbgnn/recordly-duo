@@ -6,12 +6,14 @@ const calls = vi.hoisted(() => ({
 	replaceTrack: vi.fn(),
 	view: vi.fn(),
 	disconnect: vi.fn(),
+	connections: new Map<string, Record<string, unknown>>(),
 	events: new EventTarget(),
 }));
 
 vi.mock("@vdoninja/sdk/browser", () => ({
 	default: class {
 		state = { connected: true };
+		connections = calls.connections;
 		connect = vi.fn();
 		publish = calls.publish;
 		replaceTrack = calls.replaceTrack;
@@ -58,6 +60,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	vi.clearAllMocks();
 	calls.events = new EventTarget();
+	calls.connections.clear();
 	calls.replaceTrack.mockImplementation(async (oldTrack: Track, newTrack: Track) => {
 		const published: Stream = calls.publish.mock.lastCall?.[0];
 		published.replace(oldTrack, newTrack);
@@ -134,6 +137,29 @@ it("releases a pending screen capture when the call closes", async () => {
 	expect(screen.readyState).toBe("ended");
 	expect(calls.replaceTrack).not.toHaveBeenCalled();
 	expect(session.getSnapshot()).toMatchObject({ status: "idle", screenShare: "off" });
+});
+
+it("restores the camera when the SDK updates its local stream but leaves a viewer on the screen", async () => {
+	const session = new GuestSession();
+	await session.open();
+	const screen = new Track("video");
+	await session.startScreenShare(
+		async () => new MediaStream([screen as unknown as MediaStreamTrack]),
+	);
+	const sender = {
+		track: screen,
+		replaceTrack: vi.fn(async (track: Track) => {
+			sender.track = track;
+		}),
+	};
+	calls.connections.set("viewer", { publisher: { pc: { getSenders: () => [sender] } } });
+	// Model the SDK catching a sender replacement error and resolving anyway.
+	await session.stopScreenShare();
+	const published: Stream = calls.publish.mock.lastCall?.[0];
+	expect(sender.track).toBe(published.getVideoTracks()[0]);
+	expect(screen.readyState).toBe("ended");
+	expect(session.getSnapshot().screenShare).toBe("off");
+	await session.close();
 });
 
 it("publishes the host and resumes reception from the invited guest after disconnect", async () => {
