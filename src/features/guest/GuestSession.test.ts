@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GuestSession } from "./GuestSession";
 
 const calls = vi.hoisted(() => ({
+	connect: vi.fn(),
 	publish: vi.fn(),
 	replaceTrack: vi.fn(),
 	view: vi.fn(),
@@ -14,7 +15,7 @@ vi.mock("@vdoninja/sdk/browser", () => ({
 	default: class {
 		state = { connected: true };
 		connections = calls.connections;
-		connect = vi.fn();
+		connect = calls.connect;
 		publish = calls.publish;
 		replaceTrack = calls.replaceTrack;
 		view = calls.view;
@@ -196,4 +197,20 @@ it("publishes the host and resumes reception from the invited guest after discon
 	await vi.advanceTimersByTimeAsync(6000);
 	expect(calls.view).toHaveBeenCalledTimes(2);
 	expect(calls.disconnect).toHaveBeenCalledOnce();
+});
+
+it("uses the same backup signaling server in the host connection and the guest link", async () => {
+	calls.connect.mockRejectedValueOnce(new Event("error"));
+	const session = new GuestSession();
+	try {
+		await session.open();
+		const { status, invitationUrl } = session.getSnapshot();
+		expect(status).toBe("waiting");
+		expect(new URL(invitationUrl ?? "").searchParams.get("wss2")).toBe("wss.socialstream.ninja");
+		expect(calls.connect).toHaveBeenCalledTimes(2);
+		expect(calls.disconnect).toHaveBeenCalledTimes(1);
+		expect(calls.publish).toHaveBeenCalledTimes(1);
+	} finally {
+		await session.close();
+	}
 });
