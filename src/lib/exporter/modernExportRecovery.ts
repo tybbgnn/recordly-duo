@@ -1,3 +1,4 @@
+import { isExportResourceFailure } from "./exportResourceFailure";
 import type { VideoExporterConfig } from "./modernVideoExporterConfig";
 import type { ExportPipelineModel, ExportResult } from "./types";
 
@@ -19,13 +20,17 @@ export interface Mp4RecoveryAttempt {
 
 function failureReason(result: ExportResult): string {
 	const error = result.error ?? "Unknown export failure";
-	return error.match(/^Reason: (.*)$/m)?.[1] ?? error.split("\n")[0];
+	return (
+		error.match(/(?:^|\n)Reason: ([\s\S]*?)(?=\n(?:Platform:|Suggested actions:)|$)/)?.[1] ??
+		error
+	);
 }
 
 /** Select a different viable path, never repeat an input or user-cancellation failure. */
 export function selectMp4Recovery(result: ExportResult): Mp4RecoveryAttempt | null {
 	if (result.success) return null;
 	const reason = failureReason(result);
+	if (isExportResourceFailure(reason)) return null;
 	if (
 		/\b(cancelled|canceled|AbortError|SecurityError|IndexSizeError|ENOENT|ENOSPC|EACCES)\b|permission denied|not allowed|not found|failed to fetch|failed to load|invalid (?:input|dimension|crop|configuration)|tainted|redact|empty source frame|canvas is unavailable|failed to (?:get|create).*context|seek(?:ing)? (?:failed|timed out)|\[VIDEO_/i.test(
 			reason,

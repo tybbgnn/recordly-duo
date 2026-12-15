@@ -1,3 +1,4 @@
+import { isExportResourceFailure } from "./exportResourceFailure";
 import type { ModernExportAttempt } from "./modernExportAttemptTypes";
 import { getNowMs } from "./modernExportConstants";
 import { isWebCodecsEncoderFailure } from "./modernExportEncoderFailure";
@@ -41,8 +42,13 @@ export async function runModernExport(session: Session, hooks: Hooks): Promise<E
 			await renderExportFrames(session, hooks, control, prepared.plan);
 			return await finalizeExportAttempt(session, hooks, control, prepared.plan);
 		} catch (error) {
-			if (
+			const canRetry =
 				!session.cancelled &&
+				!isExportResourceFailure(error) &&
+				!isExportResourceFailure(session.native.nativeEncoderError) &&
+				!isExportResourceFailure(session.browser.encoderError);
+			if (
+				canRetry &&
 				!control.retryWithWebgl &&
 				control.inRendererStage &&
 				session.metrics.renderBackend === "webgpu"
@@ -61,7 +67,7 @@ export async function runModernExport(session: Session, hooks: Hooks): Promise<E
 					error,
 				);
 			} else if (
-				!session.cancelled &&
+				canRetry &&
 				!session.native.forceRawvideoNativeRetry &&
 				session.native.nativeInputMode === "h264-stream" &&
 				(control.inNativeStage || session.native.nativeEncoderError)
@@ -78,7 +84,7 @@ export async function runModernExport(session: Session, hooks: Hooks): Promise<E
 					error,
 				);
 			} else if (
-				!session.cancelled &&
+				canRetry &&
 				!control.nativeFailure &&
 				(control.inNativeStage || session.native.nativeEncoderError)
 			) {
@@ -96,7 +102,7 @@ export async function runModernExport(session: Session, hooks: Hooks): Promise<E
 				});
 				retryExport = true;
 			} else if (
-				!session.cancelled &&
+				canRetry &&
 				!control.useFallbackMediaSource &&
 				!control.retriedWithFallbackMediaSource &&
 				hooks.shouldRetryWithFallbackMediaSource(error)

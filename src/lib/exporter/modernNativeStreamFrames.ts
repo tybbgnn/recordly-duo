@@ -90,7 +90,6 @@ export async function encodeRenderedFrameNative(
 		previousQueueSize,
 	);
 	while (session.native.nativeH264Encoder!.encodeQueueSize >= NATIVE_ENCODER_QUEUE_LIMIT) {
-		session.flow.flushPendingNativeWriteBatch(session.native.nativeExportSessionId);
 		const waitStarted = getNowMs();
 		session.metrics.encodeWaitEvents++;
 		try {

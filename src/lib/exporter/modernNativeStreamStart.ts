@@ -1,3 +1,4 @@
+import { getPreferredWebCodecsLatencyModes } from "./exportTuning";
 import { NATIVE_EXPORT_ENGINE_NAME } from "./modernExportConstants";
 import type { ModernExportHooks } from "./modernExportHooks";
 import type { ModernExportSession } from "./modernExportSession";
@@ -54,47 +55,46 @@ export async function startNativeVideoExport(session: Session, hooks: Hooks): Pr
 	if (session.native.forceRawvideoNativeRetry) {
 		return startRawvideoNativeExport(session, hooks, "Browser H.264 encoding failed");
 	}
-	let encoderConfig: VideoEncoderConfig = {
+	const baseConfig: VideoEncoderConfig = {
 		codec: "avc1.640034",
 		width: session.config.width,
 		height: session.config.height,
 		bitrate: session.config.bitrate,
 		framerate: session.config.frameRate,
-		hardwareAcceleration: "prefer-hardware",
 		avc: { format: "annexb" },
-		...(session.config.deliveryProfile === "cloud"
-			? { bitrateMode: "variable" as const, latencyMode: "quality" as const }
-			: {}),
+		...(session.config.deliveryProfile === "cloud" ? { bitrateMode: "variable" as const } : {}),
 	};
-
-	try {
-		const support = await VideoEncoder.isConfigSupported(encoderConfig);
-		if (!support.supported) {
-			const softwareConfig: VideoEncoderConfig = {
-				...encoderConfig,
-				hardwareAcceleration: "prefer-software",
+	const latencyModes =
+		session.config.deliveryProfile === "cloud"
+			? (["quality"] as const)
+			: getPreferredWebCodecsLatencyModes(session.config.encodingMode);
+	let encoderConfig: VideoEncoderConfig | undefined;
+	for (const hardwareAcceleration of ["prefer-hardware", "prefer-software"] as const) {
+		for (const latencyMode of latencyModes) {
+			const candidate: VideoEncoderConfig = {
+				...baseConfig,
+				hardwareAcceleration,
+				latencyMode,
 			};
-			const softwareSupport = await VideoEncoder.isConfigSupported(softwareConfig);
-			if (!softwareSupport.supported) {
-				return startRawvideoNativeExport(
-					session,
-					hooks,
-					`H.264 Annex B encoding is not supported at ${session.config.width}x${session.config.height}`,
-				);
+			try {
+				const support = await VideoEncoder.isConfigSupported(candidate);
+				if (session.cancelled) return false;
+				if (support.supported) {
+					encoderConfig = candidate;
+					break;
+				}
+			} catch (error) {
+				if (session.cancelled) return false;
+				console.warn(`[VideoExporter] H.264 encoder support check failed`, error);
 			}
-			encoderConfig = softwareConfig;
 		}
-	} catch (error) {
-		session.native.lastNativeExportError =
-			error instanceof Error ? error.message : String(error);
-		console.warn(
-			`[VideoExporter] ${NATIVE_EXPORT_ENGINE_NAME} encoder support check failed`,
-			error,
-		);
+		if (encoderConfig) break;
+	}
+	if (!encoderConfig) {
 		return startRawvideoNativeExport(
 			session,
 			hooks,
-			session.native.lastNativeExportError ?? "H.264 support check failed",
+			`H.264 Annex B encoding is not supported at ${session.config.width}x${session.config.height}`,
 		);
 	}
 	if (session.cancelled) return false;

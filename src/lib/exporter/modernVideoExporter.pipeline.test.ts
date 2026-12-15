@@ -205,7 +205,7 @@ describe("native encoder capacity", () => {
 		expect(exporterInternals(probe).session.flow.encodeCapacityWaiters.size).toBe(0);
 		instance.cancel();
 	});
-	it("resumes on a partial output batch and flushes it while backpressured", async () => {
+	it("resumes on a partial output batch without forcing a small IPC write", async () => {
 		const { callbacks, encoders, encode } = browserEncoder();
 		const { write } = bridge();
 		const { instance, probe } = exporter();
@@ -216,11 +216,51 @@ describe("native encoder capacity", () => {
 		const pending = exporterInternals(probe).operations.encodeRenderedFrameNative(0, 33333, 0);
 		callbacks[0].output({ byteLength: 4, copyTo() {} } as unknown as EncodedVideoChunk);
 		await Promise.resolve();
-		expect(write).toHaveBeenCalledWith("h264-stream", [expect.any(Uint8Array)]);
+		expect(write).not.toHaveBeenCalled();
 		encoders[0].encodeQueueSize = 0;
 		encoders[0].ondequeue?.(new Event("dequeue"));
 		await pending;
 		expect(encode).toHaveBeenCalledOnce();
+		instance.cancel();
+	});
+	it("batches encoded chunks in order and drains the final partial batch before finishing", async () => {
+		const { callbacks } = browserEncoder();
+		const { write } = bridge();
+		const finish = vi.fn(async () => ({ success: true, tempPath: "/tmp/export.mp4" }));
+		window.electronAPI.nativeVideoExportFinish = finish;
+		const { instance, probe } = exporter();
+		const { session, operations } = exporterInternals(probe);
+		await startNativeVideoExport(session, operations);
+		for (let index = 0; index < 14; index++) {
+			callbacks[0].output({
+				byteLength: 1,
+				copyTo(destination: ArrayBuffer) {
+					new Uint8Array(destination)[0] = index;
+				},
+			} as EncodedVideoChunk);
+		}
+		expect(write).toHaveBeenCalledTimes(1);
+		expect(write.mock.calls[0]).toEqual([
+			"h264-stream",
+			Array.from({ length: 12 }, (_, index) => new Uint8Array([index])),
+		]);
+		let completeWrite!: (value: { success: boolean }) => void;
+		write.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					completeWrite = resolve;
+				}),
+		);
+		const result = operations.finishNativeVideoExport({ audioMode: "none" });
+		expect(write).toHaveBeenCalledTimes(2);
+		expect(write.mock.calls[1]).toEqual([
+			"h264-stream",
+			[new Uint8Array([12]), new Uint8Array([13])],
+		]);
+		expect(finish).not.toHaveBeenCalled();
+		completeWrite({ success: true });
+		expect(await result).toEqual({ success: true, tempFilePath: "/tmp/export.mp4" });
+		expect(finish).toHaveBeenCalledOnce();
 		instance.cancel();
 	});
 	it("cancellation wakes capacity waiters and does not allocate or encode a frame", async () => {
