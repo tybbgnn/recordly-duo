@@ -12,6 +12,7 @@ import { resolveMp4ExportSettings } from "../mp4ExportSettings";
 import { buildExportRenderOptions } from "./buildExportRenderOptions";
 import type { ExportBranchContext, ExportBranchOutcome } from "./exportBranchContext";
 import { getExportFileName } from "./exportFileName";
+import { createExportProgressPublisher } from "./exportProgressPublisher";
 import {
 	type PendingExportSave,
 	saveExportBlob,
@@ -143,6 +144,7 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 	});
 	const sourceAudioTrackSettingsForExport = timeline.defaultSourceAudioTrackSettings;
 
+	const progressPublisher = createExportProgressPublisher(setExportProgress);
 	const exporterConfig = {
 		videoUrl: videoPath,
 		width: exportWidth,
@@ -172,7 +174,7 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 				if (exportWasCancelled()) return;
 				diagnostics.progress(progress);
 				recordSmokeProgress(progress);
-				setExportProgress(progress);
+				progressPublisher.report(progress);
 			},
 		}),
 		audioRegions,
@@ -199,6 +201,7 @@ export async function runMp4Export(context: ExportBranchContext): Promise<Export
 			diagnostics.result(attemptResult);
 		},
 		onRecovery: (attempt) => {
+			progressPublisher.reset();
 			diagnostics.record("recovery-started", {
 				route: attempt.route,
 				initialError: attempt.initialError,

@@ -5,6 +5,7 @@ import { getDecodedFrameTimelineOffsetUs } from "./streamingDecoder";
 
 const DEFAULT_MAX_DECODE_QUEUE = 12;
 const DEFAULT_MAX_PENDING_FRAMES = 32;
+const SEEK_PREROLL_SEC = 1;
 
 export interface ForwardFrameSourceMetadata {
 	width: number;
@@ -32,6 +33,7 @@ export class ForwardFrameSource {
 	private decodeError: Error | null = null;
 	private decodeDone = false;
 	private feedPromise: Promise<void> | null = null;
+	private frameRequestActive = false;
 	private reader: ReadableStreamDefaultReader<EncodedVideoChunk> | null = null;
 	private heldFrame: VideoFrame | null = null;
 	private heldFrameSec = 0;
@@ -95,16 +97,17 @@ export class ForwardFrameSource {
 			codec: videoStream?.codec_string || "unknown",
 		};
 
-		await this.startDecoder();
+		await this.configureDecoder();
 		return this.metadata;
 	}
 
-	private async startDecoder(): Promise<void> {
+	private async configureDecoder(): Promise<void> {
 		if (!this.demuxer || !this.metadata) {
 			throw new Error("Must call initialize() before starting decoder");
 		}
 
 		const decoderConfig = await this.demuxer.getDecoderConfig("video");
+		if (this.cancelled) return;
 		const codec = this.metadata.codec.toLowerCase();
 		const shouldPreferSoftwareDecode = codec.includes("av01") || codec.includes("av1");
 
@@ -145,6 +148,12 @@ export class ForwardFrameSource {
 			}
 			this.decoder.configure(decoderConfig);
 		}
+	}
+
+	private startDecoding(targetTimeSec: number): void {
+		if (!this.demuxer || !this.metadata || !this.decoder) {
+			throw new Error("Frame source not initialized");
+		}
 
 		const readEndSec =
 			Math.max(
@@ -152,7 +161,14 @@ export class ForwardFrameSource {
 				(this.metadata.streamDuration ?? this.metadata.duration) +
 					(this.metadata.streamStartTime ?? this.metadata.mediaStartTime ?? 0),
 			) + 0.5;
-		this.reader = this.demuxer.read("video", 0, readEndSec).getReader();
+		// read() seeks to a preceding keyframe. Keep a pre-roll frame for nearest-frame
+		// selection when the requested time falls between two source frames.
+		const sourceStartSec = Math.max(0, targetTimeSec - SEEK_PREROLL_SEC);
+		const readStartSec =
+			sourceStartSec > 0
+				? Math.max(0, (this.metadata.mediaStartTime ?? 0) + sourceStartSec)
+				: 0;
+		this.reader = this.demuxer.read("video", readStartSec, readEndSec).getReader();
 
 		this.feedPromise = (async () => {
 			try {
@@ -237,6 +253,19 @@ export class ForwardFrameSource {
 	}
 
 	async getFrameAtTime(targetTimeSec: number): Promise<VideoFrame | null> {
+		if (this.cancelled) return null;
+		if (this.frameRequestActive) {
+			throw new Error("Concurrent getFrameAtTime() calls are not supported");
+		}
+		this.frameRequestActive = true;
+		try {
+			return await this.readFrameAtTime(targetTimeSec);
+		} finally {
+			this.frameRequestActive = false;
+		}
+	}
+
+	private async readFrameAtTime(targetTimeSec: number): Promise<VideoFrame | null> {
 		if (!this.metadata) {
 			throw new Error("Frame source not initialized");
 		}
@@ -255,6 +284,8 @@ export class ForwardFrameSource {
 			throw new Error("ForwardFrameSource only supports increasing timestamps");
 		}
 		this.lastTargetTimeSec = clampedTargetTime;
+
+		if (!this.reader) this.startDecoding(clampedTargetTime);
 
 		if (!this.heldFrame) {
 			const firstFrame = await this.getNextFrame();
@@ -333,7 +364,7 @@ export class ForwardFrameSource {
 	}
 
 	async destroy(): Promise<void> {
-		this.cancelled = true;
+		this.cancel();
 
 		if (this.reader) {
 			try {

@@ -72,6 +72,16 @@ export class OfflineAudioProcessor extends AudioMediaProcessor {
 		if (this.cancelled) throw new Error("Export cancelled");
 		this.onProgress?.(0);
 
+		const decodedSources = new Map<string, Promise<AudioBuffer | null>>();
+		const decodeSource = (url: string): Promise<AudioBuffer | null> => {
+			let decoded = decodedSources.get(url);
+			if (!decoded) {
+				decoded = this.decodeAudioFromUrl(url);
+				decodedSources.set(url, decoded);
+			}
+			return decoded;
+		};
+
 		const resolvedPlan = buildResolvedAudioPlan({
 			videoResource: videoUrl,
 			sourceAudioFallbackPaths,
@@ -89,7 +99,7 @@ export class OfflineAudioProcessor extends AudioMediaProcessor {
 
 		// Decode embedded source audio separately from companion sidecars.
 		const mainBuffer = resolvedPlan.includeEmbeddedInExport
-			? await this.decodeAudioFromUrl(videoUrl)
+			? await decodeSource(videoUrl)
 			: null;
 		const mainBufferGain = resolveSourceTrackGain(sourceAudioTrackSettings, embeddedTrackId);
 		const mainBufferEntry = mainBuffer ? { buffer: mainBuffer, gain: mainBufferGain } : null;
@@ -107,7 +117,7 @@ export class OfflineAudioProcessor extends AudioMediaProcessor {
 			(resolvedPlan.playbackPaths.length > 0 ? await this.getMediaDurationSec(videoUrl) : 0);
 		for (const audioPath of resolvedPlan.playbackPaths) {
 			if (this.cancelled) throw new Error("Export cancelled");
-			const buffer = await this.decodeAudioFromUrl(audioPath);
+			const buffer = await decodeSource(audioPath);
 			if (!buffer) continue;
 
 			companionEntries.push({
@@ -130,7 +140,7 @@ export class OfflineAudioProcessor extends AudioMediaProcessor {
 		const regionEntries: Array<{ buffer: AudioBuffer; region: AudioRegion }> = [];
 		for (const region of projectGuestAudio(audioRegions, clipRegions)) {
 			if (this.cancelled) throw new Error("Export cancelled");
-			const buffer = await this.decodeAudioFromUrl(region.audioPath);
+			const buffer = await decodeSource(region.audioPath);
 			if (buffer) regionEntries.push({ buffer, region });
 		}
 
