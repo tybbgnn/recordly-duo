@@ -259,6 +259,28 @@ describe("getCompanionAudioFallbackPaths", () => {
 		await expect(getCompanionAudioFallbackPaths(videoPath)).resolves.toEqual([micPath]);
 	});
 
+	it("keeps embedded system audio alongside a browser WebM microphone fallback", async () => {
+		const videoPath = path.join(tempRoot, "recording.mp4");
+		const micPath = path.join(tempRoot, "recording.mic.webm");
+		await Promise.all([
+			fs.writeFile(videoPath, "video"),
+			fs.writeFile(micPath, "mic"),
+			fs.writeFile(
+				`${micPath}.json`,
+				JSON.stringify({ startDelayMs: 275, captureBackend: "browser" }),
+			),
+		]);
+		execFileMock.mockImplementation((_file, _args, _options, callback: ExecFileCallback) => {
+			const error = Object.assign(new Error("probe"), { stderr: "Stream #0:1: Audio: aac" });
+			callback(error, "", error.stderr);
+		});
+		const { getCompanionAudioFallbackInfo } = await import("./diagnostics");
+		await expect(getCompanionAudioFallbackInfo(videoPath)).resolves.toEqual({
+			paths: [videoPath, micPath],
+			startDelayMsByPath: { [micPath]: 275 },
+		});
+	});
+
 	it("loads saved sidecar timing metadata alongside companion audio paths", async () => {
 		const videoPath = path.join(tempRoot, "recording.mp4");
 		const micPath = path.join(tempRoot, "recording.mic.webm");

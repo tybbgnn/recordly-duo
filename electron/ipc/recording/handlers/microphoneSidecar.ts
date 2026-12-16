@@ -35,48 +35,57 @@ export function registerMicrophoneSidecar() {
 			},
 		) => {
 			const baseName = videoPath.replace(/\.[^.]+$/, "");
-			const sidecarPath = `${baseName}.mic.wav`;
+			let sidecarPath = `${baseName}.mic.wav`;
 			const tempSidecarPath = `${sidecarPath}.tmp`;
 			const sourceWebmPath = `${baseName}.mic.source.webm`;
+			const fallbackPath = `${baseName}.mic.webm`;
 			const tempWebmPath = `${sourceWebmPath}.tmp`;
+			let conversionError: string | undefined;
 
 			try {
 				await fs.writeFile(tempWebmPath, Buffer.from(audioData));
-				await execFileAsync(
-					getFfmpegBinaryPath(),
-					[
-						"-y",
-						"-hide_banner",
-						"-nostdin",
-						"-nostats",
-						"-i",
-						tempWebmPath,
-						"-vn",
-						"-ac",
-						"1",
-						"-ar",
-						"48000",
-						"-af",
+				await fs.rename(tempWebmPath, fallbackPath);
+				try {
+					await execFileAsync(
+						getFfmpegBinaryPath(),
 						[
-							...getBrowserMicSidecarFilters(options?.browserMicrophoneProfile),
-							"aresample=async=1:first_pts=0",
-						].join(","),
-						"-c:a",
-						"pcm_s16le",
-						"-f",
-						"wav",
-						tempSidecarPath,
-					],
-					{ timeout: 120000, maxBuffer: 10 * 1024 * 1024 },
-				);
-				await fs.rename(tempSidecarPath, sidecarPath);
-				if (shouldKeepRecordingAudioSidecars()) {
-					await fs.rename(tempWebmPath, sourceWebmPath).catch(async () => {
-						await fs.copyFile(tempWebmPath, sourceWebmPath);
-						await fs.rm(tempWebmPath, { force: true });
-					});
-				} else {
-					await fs.rm(tempWebmPath, { force: true });
+							"-y",
+							"-hide_banner",
+							"-nostdin",
+							"-nostats",
+							"-i",
+							fallbackPath,
+							"-vn",
+							"-ac",
+							"1",
+							"-ar",
+							"48000",
+							"-af",
+							[
+								...getBrowserMicSidecarFilters(options?.browserMicrophoneProfile),
+								"aresample=async=1:first_pts=0",
+							].join(","),
+							"-c:a",
+							"pcm_s16le",
+							"-f",
+							"wav",
+							tempSidecarPath,
+						],
+						{ timeout: 120000, maxBuffer: 10 * 1024 * 1024 },
+					);
+					await fs.rename(tempSidecarPath, sidecarPath);
+				} catch (error) {
+					conversionError = String(error);
+					sidecarPath = fallbackPath;
+					await fs.rm(tempSidecarPath, { force: true }).catch(() => undefined);
+					console.warn("Microphone WAV conversion failed; using recorded WebM:", error);
+				}
+				if (!conversionError) {
+					if (shouldKeepRecordingAudioSidecars()) {
+						await fs.rename(fallbackPath, sourceWebmPath).catch(console.warn);
+					} else {
+						await fs.rm(fallbackPath, { force: true }).catch(console.warn);
+					}
 				}
 				const startDelayMs = options?.startDelayMs;
 				const mediaTrackSettings = pickPrimitiveRecord(options?.mediaTrackSettings);
@@ -109,6 +118,7 @@ export function registerMicrophoneSidecar() {
 							)
 						: null;
 				const metadata = {
+					captureBackend: "browser",
 					...(Number.isFinite(startDelayMs) && (startDelayMs ?? 0) >= 0
 						? { startDelayMs: Math.round(startDelayMs ?? 0) }
 						: {}),
@@ -148,9 +158,14 @@ export function registerMicrophoneSidecar() {
 					phase: "mic-sidecar",
 					outputPath: videoPath,
 					microphonePath: sidecarPath,
+					error: conversionError,
 					details: {
 						sourceBytes: audioData.byteLength,
-						sourceWebmPath: shouldKeepRecordingAudioSidecars() ? sourceWebmPath : null,
+						sourceWebmPath: conversionError
+							? fallbackPath
+							: shouldKeepRecordingAudioSidecars()
+								? sourceWebmPath
+								: null,
 						metadata,
 					},
 				}).catch((diagnosticsError) => {
@@ -161,10 +176,14 @@ export function registerMicrophoneSidecar() {
 				});
 				return { success: true, path: sidecarPath };
 			} catch (error) {
-				await Promise.all([
-					fs.rm(tempWebmPath, { force: true }).catch(() => undefined),
-					fs.rm(tempSidecarPath, { force: true }).catch(() => undefined),
-				]);
+				await fs.rm(tempSidecarPath, { force: true }).catch(() => undefined);
+				await writeRecordingDiagnosticsSnapshot(videoPath, {
+					backend: "browser-store",
+					phase: "mic-sidecar",
+					outputPath: videoPath,
+					error: String(error),
+					details: { sourceBytes: audioData.byteLength, tempWebmPath, fallbackPath },
+				}).catch(console.warn);
 				console.error("Failed to store microphone sidecar:", error);
 				return { success: false, error: String(error) };
 			}

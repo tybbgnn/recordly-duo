@@ -38,6 +38,8 @@ export function createRecordingMicrophoneFallback({
 }) {
 	let micFallbackRecorder: MediaRecorder | null = null;
 	let micFallbackChunks: Blob[] = [];
+	let micFallbackCompletion: Promise<Blob | null> | null = null;
+	let micFallbackStopRequested = false;
 	let micFallbackStartDelayMs: number | null = null;
 	let micFallbackTrackSettings: MicrophoneTrackSettingsSnapshot | null = null;
 	let micFallbackRequestedConstraints: MediaStreamConstraints | null = null;
@@ -119,28 +121,15 @@ export function createRecordingMicrophoneFallback({
 	};
 
 	const stopMicFallbackRecorder = (): Promise<Blob | null> => {
-		return new Promise((resolve) => {
-			const recorder = micFallbackRecorder;
-			if (!recorder || recorder.state === "inactive") {
-				micFallbackRecorder = null;
-				resolve(null);
-				return;
-			}
+		const completion = micFallbackCompletion;
+		micFallbackCompletion = null;
+		const recorder = micFallbackRecorder;
+		if (recorder) micFallbackStopRequested = true;
+		if (recorder && recorder.state !== "inactive") {
 			closeMicFallbackPauseInterval();
-			recorder.ondataavailable = appendMicFallbackChunk;
-			recorder.onstop = () => {
-				const blob =
-					micFallbackChunks.length > 0
-						? new Blob(micFallbackChunks, { type: recorder.mimeType })
-						: null;
-				micFallbackChunks = [];
-				recorder.stream.getTracks().forEach((track) => track.stop());
-				micFallbackRecorder = null;
-				micFallbackRecorderStartedAt = null;
-				resolve(blob);
-			};
 			recorder.stop();
-		});
+		}
+		return completion ?? Promise.resolve(null);
 	};
 
 	const pauseMicFallbackRecorder = () => {
@@ -266,7 +255,12 @@ export function createRecordingMicrophoneFallback({
 	};
 
 	const cleanup = () => {
+		// Once stop has handed audio to persistence, its final event owns these chunks.
+		if (micFallbackStopRequested) return;
+		micFallbackCompletion = null;
 		if (micFallbackRecorder) {
+			micFallbackRecorder.ondataavailable = null;
+			micFallbackRecorder.onstop = null;
 			try {
 				if (micFallbackRecorder.state !== "inactive") {
 					micFallbackRecorder.stop();
@@ -326,7 +320,36 @@ export function createRecordingMicrophoneFallback({
 			recorder.ondataavailable = appendMicFallbackChunk;
 			micFallbackStartDelayMs = Math.max(0, Date.now() - mainStartedAt);
 			if (startWasCancelled()) return false;
-			recorder.start(timesliceMs);
+			micFallbackCompletion = new Promise((resolve) => {
+				recorder.onstop = () => {
+					if (!micFallbackStopRequested) {
+						toast.error(
+							translate(
+								"notifications.microphoneRecordingStoppedEarly",
+								"Microphone recording stopped early. Audio recorded so far will be preserved.",
+							),
+							{ id: MICROPHONE_FALLBACK_ERROR_TOAST_ID, duration: 10000 },
+						);
+					}
+					micFallbackStopRequested = false;
+					closeMicFallbackPauseInterval();
+					const blob =
+						micFallbackChunks.length > 0
+							? new Blob(micFallbackChunks, { type: recorder.mimeType })
+							: null;
+					micFallbackChunks = [];
+					recorder.stream.getTracks().forEach((track) => track.stop());
+					micFallbackRecorder = null;
+					micFallbackRecorderStartedAt = null;
+					resolve(blob);
+				};
+			});
+			try {
+				recorder.start(timesliceMs);
+			} catch (error) {
+				micFallbackCompletion = null;
+				throw error;
+			}
 			micFallbackRecorder = recorder;
 			unownedMicStream = null;
 		} catch (micError) {

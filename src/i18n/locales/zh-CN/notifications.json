@@ -46,6 +46,7 @@
 	"revealError": "无法在文件夹中显示文件：{{error}}",
 	"companionAudioError": "无法加载关联音频来源：{{error}}",
 	"microphoneTrackMissing": "{{error}}。已保存录制，但不含备用麦克风音轨。",
+	"microphoneRecordingStoppedEarly": "麦克风录音提前停止。已录下的声音将保留，请检查麦克风连接。",
 	"microphoneAudioMissing": "{{error}}。录制将继续，但不含麦克风音频。",
 	"finalizeRecordingError": "无法完成录制。{{error}}",
 	"startRecordingError": "无法开始录制：{{error}}",

@@ -46,6 +46,7 @@
 	"revealError": "Failed to reveal item in folder: {{error}}",
 	"companionAudioError": "Could not load companion audio source: {{error}}",
 	"microphoneTrackMissing": "{{error}}. Recording was saved without the fallback microphone track.",
+	"microphoneRecordingStoppedEarly": "Microphone recording stopped early. Audio recorded so far will be preserved.",
 	"microphoneAudioMissing": "{{error}}. Recording will continue without microphone audio.",
 	"finalizeRecordingError": "Failed to finalize the recording. {{error}}",
 	"startRecordingError": "Failed to start recording: {{error}}",

@@ -1,3 +1,4 @@
+import { probeWebmVideoDuration } from "./webmDuration";
 import { isLibrarySequenceSource } from "./sequenceSource";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
@@ -14,6 +15,7 @@ export const RECORDING_AUDIO_MUX_MIN_TIMEOUT_MS = 5 * 60 * 1000;
 export const RECORDING_AUDIO_MUX_MAX_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 
 type CompanionAudioTimingMetadata = {
+	captureBackend?: string;
 	startDelayMs?: number;
 };
 
@@ -540,7 +542,15 @@ export async function getCompanionAudioFallbackInfo(videoPath: string) {
 
 		if (!hasUsableMacSystemCompanion && usableMacMicOnlyCompanions.length > 0) {
 			// Browser mic audio supplements the MP4; native mic-only audio duplicates it.
-			paths = usableMacMicOnlyCompanions.some((micPath) => micPath.endsWith(".mic.wav"))
+			const browserMicrophones = await Promise.all(
+				usableMacMicOnlyCompanions.map(
+					async (micPath) =>
+						micPath.endsWith(".mic.wav") ||
+						(await readCompanionAudioTimingMetadata(micPath))?.captureBackend ===
+							"browser",
+				),
+			);
+			paths = browserMicrophones.some(Boolean)
 				? [videoPath, ...usableMacMicOnlyCompanions]
 				: usableMacMicOnlyCompanions;
 		} else if (hasUsableMacSystemCompanion) {
@@ -632,7 +642,12 @@ export async function validateRecordedVideo(videoPath: string) {
 		throw new Error(`Recorded output does not contain a readable video stream: ${videoPath}`);
 	}
 
-	const durationSeconds = parseFfmpegDurationSeconds(stderr);
+	let durationSeconds = parseFfmpegDurationSeconds(stderr);
+	if ((durationSeconds === null || durationSeconds <= 0) && /-webcam\.webm$/i.test(videoPath)) {
+		// A failed remux can leave a valid MediaRecorder stream without a duration header.
+		// The decoded-frame check above still applies; packet scanning requires no spare disk.
+		durationSeconds = await probeWebmVideoDuration(getFfprobeBinaryPath(), videoPath);
+	}
 	if (durationSeconds === null || durationSeconds <= 0) {
 		throw new Error(`Recorded output has an invalid duration: ${videoPath}`);
 	}
