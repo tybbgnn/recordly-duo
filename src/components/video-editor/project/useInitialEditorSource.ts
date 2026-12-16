@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { toast } from "@/components/ui/toast";
 import { translate as t } from "@/i18n/runtime";
+import { loadEditorPreferences } from "../editorPreferences";
 import { guestMediaFromRecording } from "../guestMedia";
 import { fromFileUrl, resolveVideoUrl } from "../projectPersistence";
 import type { getDevOpenRecordingConfig, getSmokeExportConfig } from "../smokeExportConfig";
@@ -191,7 +192,10 @@ export function useInitialEditorSource({
 					resetSourceScopedEditorState();
 					applySessionPresentation(sessionResult.session);
 					if (sessionResult.session.guestSegments?.length) {
-						const media = guestMediaFromRecording(sessionResult.session.guestSegments);
+						const media = guestMediaFromRecording(
+							sessionResult.session.guestSegments,
+							loadEditorPreferences().guestWebcam,
+						);
 						appearance.setGuestCamera(media.guest);
 						timeline.setAudioRegions(media.audio);
 					}

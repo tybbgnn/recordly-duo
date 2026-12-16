@@ -67,6 +67,7 @@ export function useEditorPreferencesPersistence({
 			borderRadius: appearance.borderRadius,
 			padding: appearance.padding,
 			webcam: appearance.webcam,
+			guestWebcam: appearance.guestCamera?.webcam,
 			aspectRatio,
 			whisperExecutablePath,
 			whisperModelPath,
@@ -81,17 +82,25 @@ export function useEditorPreferencesPersistence({
 		// different values for the rest of the controls, including webcam shadow.
 		const changes: EditorPreferencesPatch = {};
 		for (const key of Object.keys(current) as (keyof typeof current)[]) {
-			if (key === "webcam") {
+			if (key === "webcam" || key === "guestWebcam") {
+				if (!current[key] || !previous[key]) continue;
 				const webcam = Object.fromEntries(
-					Object.entries(current.webcam).filter(
+					Object.entries(current[key]).filter(
 						([field, value]) =>
+							![
+								"enabled",
+								"sourcePath",
+								"timeOffsetMs",
+								"visibleRanges",
+								"loop",
+							].includes(field) &&
 							JSON.stringify(value) !==
-							JSON.stringify(
-								previous.webcam?.[field as keyof EditorPreferences["webcam"]],
-							),
+								JSON.stringify(
+									previous[key]?.[field as keyof EditorPreferences["webcam"]],
+								),
 					),
 				);
-				if (Object.keys(webcam).length) changes.webcam = webcam;
+				if (Object.keys(webcam).length) changes[key] = webcam;
 			} else if (JSON.stringify(current[key]) !== JSON.stringify(previous[key])) {
 				Object.assign(changes, { [key]: current[key] });
 			}
@@ -139,6 +148,7 @@ export function useEditorPreferencesPersistence({
 		appearance.borderRadius,
 		appearance.padding,
 		appearance.webcam,
+		appearance.guestCamera,
 		aspectRatio,
 		whisperExecutablePath,
 		whisperModelPath,
