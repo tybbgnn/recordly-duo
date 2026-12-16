@@ -96,6 +96,7 @@ npm run cli -- export /绝对路径/放大版.recordly \
 - `--fps` 支持 24、30、60，默认 30。
 - `--timeout` 使用秒，默认 600，范围 1–86400。
 - `--encoding-mode` 支持 `quality`、`balanced`、`fast`；省略时沿用应用默认。它与 `--quality` 的输出质量/尺寸档位是不同设置。
+- `--backend` 支持 `auto`、`webcodecs`、`breeze`；省略时沿用应用默认。`breeze` 显式启用 modern 原生编码路径，对应本次性能测试的编码配置。它与画面渲染后端是不同设置。
 - `--render-backend` 支持 `webgl`、`webgpu`；省略时沿用应用默认。指定的是优先后端，WebGPU 初始化失败时应用会尝试 WebGL；初始化后发生的渲染错误不保证自动重试 WebGL。
 
 保持原分辨率、60 帧和 quality 编码，显式尝试 WebGPU：
@@ -103,10 +104,10 @@ npm run cli -- export /绝对路径/放大版.recordly \
 ```sh
 node scripts/recordly-duo.mjs export /绝对路径/工程.recordly \
   --output /绝对路径/成片.mp4 --quality source --fps 60 \
-  --encoding-mode quality --render-backend webgpu
+  --encoding-mode quality --render-backend webgpu --backend breeze
 ```
 
-返回 JSON 的 `exportSettings` 同时列出请求值与实际值。`actualRenderBackend` 来自本次导出报告，若旧包没有报告该字段则为 `null`，不会将请求值冒充实际后端。可用 `--render-backend webgl` 显式选择原渲染路径。WebGPU 是否更快及画面是否一致，需要用目标工程验证。
+返回 JSON 的 `exportSettings` 同时列出请求值与实际值。`requestedBackend` 是编码后端请求值，`actualBackend` 来自报告的 `metrics.encodeBackend`（例如 `breeze-native-stream`），缺失时为 `null`。`actualRenderBackend` 来自本次导出报告，若旧包没有报告该字段则为 `null`，不会将请求值冒充实际后端。可用 `--render-backend webgl` 显式选择原渲染路径。WebGPU 是否更快及画面是否一致，需要用目标工程验证。
 
 
 导出从 `试用版/Recordly Duo.app` 启动独立应用实例。它使用临时用户目录和工程副本，不修改原工程，也不关闭已打开的编辑窗口。导出期间可能出现应用窗口，这不是无图形环境的渲染器。

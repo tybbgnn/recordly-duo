@@ -204,6 +204,7 @@ test("export rejects unsupported encoding modes and rendering backends before me
 		for (const [flag, value, message] of [
 			["--encoding-mode", "ultrafast", "encoding-mode must be quality, balanced, or fast"],
 			["--render-backend", "canvas", "render-backend must be webgl or webgpu"],
+			["--backend", "native", "backend must be auto, webcodecs, or breeze"],
 		]) {
 			const result = run(["export", input, "--output", path.join(dir, "out.mp4"), flag, value], false);
 			assert.equal(result.error, message);
@@ -219,6 +220,15 @@ test("export accepts explicit backend and encoding choices without changing the 
 				], false);
 				assert.match(result.error, /ENOENT/);
 			}
+		}
+		assert.deepEqual(JSON.parse(await readFile(input, "utf8")), original);
+	}));
+
+test("export accepts each encoding backend without modifying the project", () =>
+	fixture(async (dir, input, original) => {
+		for (const backend of ["auto", "webcodecs", "breeze"]) {
+			const result = run(["export", input, "--output", path.join(dir, "out.mp4"), "--backend", backend], false);
+			assert.match(result.error, /ENOENT/);
 		}
 		assert.deepEqual(JSON.parse(await readFile(input, "utf8")), original);
 	}));

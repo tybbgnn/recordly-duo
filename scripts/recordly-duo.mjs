@@ -27,7 +27,7 @@ const help = `Recordly Duo CLI — 录后剪辑与增加缩放
   edit PROJECT.recordly --patch editor.json --output NEW.recordly
   export PROJECT.recordly --output VIDEO.mp4 [--quality good] [--fps 30]
        [--encoding-mode quality|balanced|fast] [--render-backend webgl|webgpu]
-       [--timeout 600]
+       [--backend auto|webcodecs|breeze] [--timeout 600]
 
 时间单位为秒；工程内保存为毫秒。倍率支持 1.25, 1.5, 1.8, 2.2, 3.5, 5。
 auto 与界面“增加缩放”一致，有光标数据时跟随光标；manual 固定焦点。
@@ -43,7 +43,7 @@ const commands = {
 	"zoom add": ["start", "end", "scale", "x", "y", "mode", "id", "output"],
 	"zoom batch": ["file", "output"],
 	"zoom remove": ["id", "output"],
-	export: ["output", "quality", "fps", "timeout", "encoding-mode", "render-backend"],
+	export: ["output", "quality", "fps", "timeout", "encoding-mode", "render-backend", "backend"],
 };
 function parse(args) {
 	if (!args.length || args.includes("--help") || args.includes("-h")) return { kind: "help" };
@@ -194,6 +194,9 @@ async function exportProject(input, options) {
 	const renderBackend = options["render-backend"];
 	if (renderBackend !== undefined && !["webgl", "webgpu"].includes(renderBackend))
 		throw new Error("render-backend must be webgl or webgpu");
+	const backend = options.backend;
+	if (backend !== undefined && !["auto", "webcodecs", "breeze"].includes(backend))
+		throw new Error("backend must be auto, webcodecs, or breeze");
 	const timeout = numeric(options.timeout, "timeout", 600);
 	if (timeout < 1 || timeout > 86400) throw new Error("timeout must be 1..86400 seconds");
 	const { copy: data, files } = resolveProjectMedia(await project(input), path.dirname(input));
@@ -220,6 +223,10 @@ async function exportProject(input, options) {
 		RECORDLY_SMOKE_EXPORT_OUTPUT: tempOutput,
 		RECORDLY_SMOKE_EXPORT_QUALITY: quality,
 		RECORDLY_SMOKE_EXPORT_FPS: String(fps),
+		...(backend ? { RECORDLY_SMOKE_EXPORT_BACKEND: backend } : {}),
+		...(backend === "breeze"
+			? { RECORDLY_SMOKE_EXPORT_PIPELINE: "modern", RECORDLY_SMOKE_EXPORT_USE_NATIVE: "1" }
+			: {}),
 		...(encodingMode ? { RECORDLY_SMOKE_EXPORT_ENCODING_MODE: encodingMode } : {}),
 		...(renderBackend ? { RECORDLY_SMOKE_EXPORT_RENDER_BACKEND: renderBackend } : {}),
 	}))
@@ -270,6 +277,8 @@ async function exportProject(input, options) {
 					output: target,
 					report: { ...report, outputPath: target },
 					exportSettings: {
+						requestedBackend: backend ?? "default",
+						actualBackend: report.metrics?.encodeBackend ?? null,
 						requestedRenderBackend: renderBackend ?? "default",
 						actualRenderBackend: report.metrics?.renderBackend ?? null,
 						requestedEncodingMode: encodingMode ?? "default",
