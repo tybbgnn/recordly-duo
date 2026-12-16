@@ -93,10 +93,29 @@ for (const backend of ["legacy", "modern"] as const) {
 				expect(start).not.toHaveBeenCalled();
 			}
 			if (scenario === "software" || scenario === "unsupported") {
-				expect(probe.mock.calls.map(([config]) => config.hardwareAcceleration)).toEqual([
-					"prefer-hardware",
-					"prefer-software",
-				]);
+				const probedConfigs = probe.mock.calls.map(([config]) => config);
+				const firstSoftware = probedConfigs.findIndex(
+					(config) => config.hardwareAcceleration === "prefer-software",
+				);
+				expect(firstSoftware).toBeGreaterThan(0);
+				expect(
+					probedConfigs
+						.slice(0, firstSoftware)
+						.every((config) => config.hardwareAcceleration === "prefer-hardware"),
+				).toBe(true);
+				expect(
+					probedConfigs
+						.slice(firstSoftware)
+						.every((config) => config.hardwareAcceleration === "prefer-software"),
+				).toBe(true);
+				if (backend === "modern") {
+					expect(
+						probedConfigs.slice(0, firstSoftware).map((config) => config.latencyMode),
+					).toEqual(["realtime", "quality"]);
+					expect(
+						probedConfigs.slice(firstSoftware).map((config) => config.latencyMode),
+					).toEqual(scenario === "software" ? ["realtime"] : ["realtime", "quality"]);
+				}
 			}
 			if (scenario === "configure-error") {
 				expect(close).toHaveBeenCalledOnce();
