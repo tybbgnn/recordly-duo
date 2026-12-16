@@ -198,3 +198,27 @@ test("saving into another directory keeps relative media references", () =>
 		assert.equal(saved.editor.guestCamera.segments[0].videoPath, path.join(dir, "guest.mp4"));
 		assert.equal(saved.editor.audioRegions[0].audioPath, path.join(dir, "guest.m4a"));
 	}));
+
+test("export rejects unsupported encoding modes and rendering backends before media access", () =>
+	fixture(async (dir, input) => {
+		for (const [flag, value, message] of [
+			["--encoding-mode", "ultrafast", "encoding-mode must be quality, balanced, or fast"],
+			["--render-backend", "canvas", "render-backend must be webgl or webgpu"],
+		]) {
+			const result = run(["export", input, "--output", path.join(dir, "out.mp4"), flag, value], false);
+			assert.equal(result.error, message);
+		}
+	}));
+test("export accepts explicit backend and encoding choices without changing the source project", () =>
+	fixture(async (dir, input, original) => {
+		for (const backend of ["webgl", "webgpu"]) {
+			for (const mode of ["quality", "balanced", "fast"]) {
+				const result = run([
+					"export", input, "--output", path.join(dir, "out.mp4"),
+					"--render-backend", backend, "--encoding-mode", mode,
+				], false);
+				assert.match(result.error, /ENOENT/);
+			}
+		}
+		assert.deepEqual(JSON.parse(await readFile(input, "utf8")), original);
+	}));
