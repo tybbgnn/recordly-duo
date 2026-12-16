@@ -40,6 +40,9 @@ export interface TimelineRenderItem {
 	label: string;
 	audioPath?: string;
 	audioGain?: number;
+	audioSourceOffsetMs?: number;
+	audioPlaybackRate?: number;
+	audioFollowsScreen?: boolean;
 	audioNormalize?: boolean;
 	zoomDepth?: number;
 	zoomMode?: ZoomMode;

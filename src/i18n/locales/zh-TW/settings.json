@@ -371,6 +371,9 @@
 	"audio": {
 		"title": "音訊",
 		"volumeTitle": "音訊",
+		"guestAudioOffset": "來賓聲音同步",
+		"guestAudioEarlier": "提前 {{ms}} 毫秒",
+		"guestAudioLater": "延後 {{ms}} 毫秒",
 		"volume": "音量",
 		"normalize": "正規化",
 		"sourceTracksTitle": "剪輯源音訊",

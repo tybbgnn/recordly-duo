@@ -1,5 +1,6 @@
 import type { Span } from "dnd-timeline";
 import { type Dispatch, type MutableRefObject, type SetStateAction, useCallback } from "react";
+import { normalizeGuestAudioOffsetMs } from "../audio/projectGuestAudio";
 import type { AudioRegion, EditorEffectSection } from "../types";
 
 interface UseAudioRegionCommandsParams {
@@ -115,6 +116,26 @@ export function useAudioRegionCommands({
 		[selectedAudioId, setAudioRegions],
 	);
 
+	const handleGuestAudioOffsetChange = useCallback(
+		(offset: number) => {
+			if (!selectedAudioId || !Number.isFinite(offset)) return;
+			setAudioRegions((current) =>
+				current.map((region) =>
+					region.id === selectedAudioId && region.guestSourceRange
+						? {
+								...region,
+								guestAudioOffsetMs: normalizeGuestAudioOffsetMs(
+									offset,
+									region.guestSourceRange,
+								),
+							}
+						: region,
+				),
+			);
+		},
+		[selectedAudioId, setAudioRegions],
+	);
+
 	const handleAudioDelete = useCallback(
 		(id: string) => {
 			setAudioRegions((current) => current.filter((region) => region.id !== id));
@@ -140,6 +161,7 @@ export function useAudioRegionCommands({
 		handleAudioAdded,
 		handleAudioSpanChange,
 		handleAudioVolumeChange,
+		handleGuestAudioOffsetChange,
 		handleAudioDelete,
 		handleAudioNormalizeChange,
 	};

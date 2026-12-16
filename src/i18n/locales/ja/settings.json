@@ -389,6 +389,9 @@
 	"audio": {
 		"title": "音声",
 		"volumeTitle": "音声",
+		"guestAudioOffset": "ゲスト音声の同期",
+		"guestAudioEarlier": "{{ms}} ms早める",
+		"guestAudioLater": "{{ms}} ms遅らせる",
 		"volume": "音量",
 		"normalize": "音量を均一化",
 		"sourceTracksTitle": "クリップの元の音声",

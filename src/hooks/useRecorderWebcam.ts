@@ -19,10 +19,12 @@ type RecorderWebcamOptions = {
 	webcamDeviceId: string | undefined;
 	recordingSessionTimestamp: MutableRefObject<number | null>;
 	getRecordingDurationMs: (stoppedAt: number) => number;
+	getSharedCamera?: () => MediaStreamTrack | undefined;
 };
 
 /** Owns the webcam sidecar lifecycle while the main recorder controls capture timing. */
 export function useRecorderWebcam({
+	getSharedCamera,
 	isMacOS,
 	webcamEnabled,
 	webcamDeviceId,
@@ -87,21 +89,24 @@ export function useRecorderWebcam({
 				if (!permission.success || permission.camera !== "granted")
 					throw new Error("Camera access must be granted in Camera settings.");
 			}
-			webcamStream.current = await navigator.mediaDevices.getUserMedia({
-				video: webcamDeviceId
-					? {
-							deviceId: { exact: webcamDeviceId },
-							width: { ideal: WEBCAM_WIDTH },
-							height: { ideal: WEBCAM_HEIGHT },
-							frameRate: { ideal: WEBCAM_FRAME_RATE, max: WEBCAM_FRAME_RATE },
-						}
-					: {
-							width: { ideal: WEBCAM_WIDTH },
-							height: { ideal: WEBCAM_HEIGHT },
-							frameRate: { ideal: WEBCAM_FRAME_RATE, max: WEBCAM_FRAME_RATE },
-						},
-				audio: false,
-			});
+			const shared = getSharedCamera?.();
+			webcamStream.current = shared
+				? new MediaStream([shared.clone()])
+				: await navigator.mediaDevices.getUserMedia({
+						video: webcamDeviceId
+							? {
+									deviceId: { exact: webcamDeviceId },
+									width: { ideal: WEBCAM_WIDTH },
+									height: { ideal: WEBCAM_HEIGHT },
+									frameRate: { ideal: WEBCAM_FRAME_RATE, max: WEBCAM_FRAME_RATE },
+								}
+							: {
+									width: { ideal: WEBCAM_WIDTH },
+									height: { ideal: WEBCAM_HEIGHT },
+									frameRate: { ideal: WEBCAM_FRAME_RATE, max: WEBCAM_FRAME_RATE },
+								},
+						audio: false,
+					});
 
 			const settings = webcamStream.current.getVideoTracks?.()[0]?.getSettings?.();
 			console.info("[Recorder] Webcam capture settings", {
@@ -195,7 +200,14 @@ export function useRecorderWebcam({
 				),
 			});
 		}
-	}, [getRecordingDurationMs, isMacOS, recordingSessionTimestamp, webcamDeviceId, webcamEnabled]);
+	}, [
+		getSharedCamera,
+		getRecordingDurationMs,
+		isMacOS,
+		recordingSessionTimestamp,
+		webcamDeviceId,
+		webcamEnabled,
+	]);
 
 	/** Start the prepared webcam MediaRecorder after the main recording begins. */
 	const beginWebcamCapture = useCallback(() => {

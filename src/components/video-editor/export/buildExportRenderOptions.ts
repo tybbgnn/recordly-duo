@@ -55,6 +55,7 @@ export function buildExportRenderOptions({
 		padding: appearance.padding,
 		cropRegion: appearance.cropRegion,
 		webcam: appearance.webcam,
+		guestCamera: appearance.guestCamera,
 		webcamUrl:
 			appearance.resolvedWebcamVideoUrl ??
 			(appearance.webcam.sourcePath ? toFileUrl(appearance.webcam.sourcePath) : null),

@@ -36,6 +36,7 @@ export function useRecorderStop(
 		| "screenWriter"
 		| "pendingWebcamPathPromise"
 	>,
+	stopGuestCapture?: () => unknown,
 ) {
 	const {
 		recordingStartGeneration,
@@ -69,6 +70,7 @@ export function useRecorderStop(
 	} = context;
 	const stopRecording = useRef<() => void>(() => undefined);
 	const stop = () => {
+		stopGuestCapture?.();
 		recordingStartGeneration.current += 1;
 		setPaused(false);
 		if (nativeScreenRecording.current && nativeWarmStartActive.current) {

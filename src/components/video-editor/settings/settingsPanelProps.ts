@@ -45,6 +45,9 @@ export interface SettingsPanelProps {
 	onClipDelete?: (id: string) => void;
 	selectedAudioId?: string | null;
 	selectedAudioVolume?: number | null;
+	selectedGuestAudioOffsetMs?: number;
+	guestAudioOffsetLimitMs?: number;
+	onGuestAudioOffsetChange?: (offset: number) => void;
 	selectedAudioNormalize?: boolean | null;
 	onAudioVolumeChange?: (volume: number) => void;
 	onAudioNormalizeChange?: (normalize: boolean) => void;
@@ -122,6 +125,10 @@ export interface SettingsPanelProps {
 	webcamPreviewCurrentTime?: number;
 	webcamPreviewPlaying?: boolean;
 	onWebcamChange?: (webcam: WebcamOverlaySettings) => void;
+	guestWebcam?: WebcamOverlaySettings;
+	guestWebcamPreviewSrc?: string | null;
+	guestWebcamPreviewTime?: number;
+	onGuestWebcamChange?: (webcam: WebcamOverlaySettings) => void;
 	onUploadWebcam?: () => void;
 	onClearWebcam?: () => void;
 	padding?: Padding;

@@ -157,6 +157,24 @@ describe("HUD forwarded mouse movement", () => {
 		move(800, 730);
 		expect(ignoreMouse).toHaveBeenLastCalledWith(false);
 	});
+	it("keeps the invitation clickable when leaving the main recording bar", () => {
+		const { actions } = mount();
+		const invitation = { left: 500, top: 650, right: 650, bottom: 690 };
+		regions.push({ dataset: {}, getBoundingClientRect: () => invitation });
+		vi.stubGlobal("Node", class {});
+		move(550, 730);
+		move(550, 665);
+		// Chromium can send the bar's leave after the last forwarded move.
+		actions.handleHudMouseLeave({
+			relatedTarget: null,
+			clientX: 550,
+			clientY: 665,
+		} as Parameters<typeof actions.handleHudMouseLeave>[0]);
+		vi.runOnlyPendingTimers();
+		expect(nativeIgnoring).toBe(false);
+		move(480, 670);
+		expect(nativeIgnoring).toBe(true);
+	});
 	it("keeps an open popover dismissible even outside its visible panel", () => {
 		mount("microphone");
 		move(100, 730);

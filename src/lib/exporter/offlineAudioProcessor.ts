@@ -1,3 +1,4 @@
+import { projectGuestAudio } from "@/components/video-editor/audio/projectGuestAudio";
 import { SOURCE_AUDIO_NORMALIZE_GAIN } from "@/components/video-editor/audio/audioTypes";
 import type {
 	AudioRegion,
@@ -127,7 +128,7 @@ export class OfflineAudioProcessor extends AudioMediaProcessor {
 
 		// Decode audio region overlay files
 		const regionEntries: Array<{ buffer: AudioBuffer; region: AudioRegion }> = [];
-		for (const region of audioRegions) {
+		for (const region of projectGuestAudio(audioRegions, clipRegions)) {
 			if (this.cancelled) throw new Error("Export cancelled");
 			const buffer = await this.decodeAudioFromUrl(region.audioPath);
 			if (buffer) regionEntries.push({ buffer, region });
@@ -422,16 +423,20 @@ export class OfflineAudioProcessor extends AudioMediaProcessor {
 		if (localEndSec <= 0 || localStartSec >= chunkDurationSec) return;
 
 		// Clip to chunk bounds
-		let bufferOffsetSec = 0;
+		const playbackRate = region.playbackRate ?? 1;
+		let bufferOffsetSec = (region.sourceOffsetMs ?? 0) / 1000;
 		if (localStartSec < 0) {
-			bufferOffsetSec = -localStartSec;
+			bufferOffsetSec -= localStartSec * playbackRate;
 			localStartSec = 0;
 		}
 		if (localEndSec > chunkDurationSec) {
 			localEndSec = chunkDurationSec;
 		}
 
-		const duration = Math.min(localEndSec - localStartSec, buffer.duration - bufferOffsetSec);
+		const duration = Math.min(
+			(localEndSec - localStartSec) * playbackRate,
+			buffer.duration - bufferOffsetSec,
+		);
 		if (duration <= 0.001) return;
 
 		const gainNode = ctx.createGain();
@@ -441,6 +446,7 @@ export class OfflineAudioProcessor extends AudioMediaProcessor {
 
 		const source = ctx.createBufferSource();
 		source.buffer = buffer;
+		source.playbackRate.value = playbackRate;
 		source.connect(gainNode);
 		source.start(localStartSec, bufferOffsetSec, duration);
 	}

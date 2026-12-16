@@ -75,6 +75,7 @@ export type NativeCaptureDiagnostics = {
 
 export type RecordingSessionData = {
 	videoPath: string;
+	guestSegments?: import("../../src/types/guestRecording").GuestSegment[];
 	webcamPath?: string | null;
 	timeOffsetMs?: number;
 	hideOverlayCursorByDefault?: boolean;
@@ -86,7 +87,8 @@ export type PauseSegment = {
 };
 
 export type RecordingSessionManifest = {
-	version: 1 | 2;
+	version: 1 | 2 | 3;
+	guestSegments?: import("../../src/types/guestRecording").GuestSegment[];
 	videoFileName: string;
 	webcamFileName?: string | null;
 	timeOffsetMs?: number;

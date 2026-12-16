@@ -914,6 +914,7 @@ interface Window {
 		setCurrentRecordingSession: (
 			session: {
 				videoPath: string;
+				guestSegments?: import("../src/types/guestRecording").GuestSegment[];
 				webcamPath?: string | null;
 				timeOffsetMs?: number;
 				hideOverlayCursorByDefault?: boolean;
@@ -924,6 +925,7 @@ interface Window {
 			success: boolean;
 			session?: {
 				videoPath: string;
+				guestSegments?: import("../src/types/guestRecording").GuestSegment[];
 				webcamPath?: string | null;
 				timeOffsetMs?: number;
 				hideOverlayCursorByDefault?: boolean;

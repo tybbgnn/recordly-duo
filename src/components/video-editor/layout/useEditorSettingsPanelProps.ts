@@ -1,11 +1,13 @@
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
+import { getGuestAudioOffsetLimitMs } from "../audio/projectGuestAudio";
 import { useClipAudioReset } from "../audio/useClipAudioReset";
 import type { useAutoCaptionController } from "../captions/useAutoCaptionController";
 import type { useAnnotationRegionCommands } from "../hooks/useAnnotationRegionCommands";
 import type { useAudioRegionCommands } from "../hooks/useAudioRegionCommands";
 import type { useCaptionCommands } from "../hooks/useCaptionCommands";
 import type { useClipRegionCommands } from "../hooks/useClipRegionCommands";
+import { useGuestCameraSource } from "../hooks/useGuestCameraSource";
 import type { useZoomRegionCommands } from "../hooks/useZoomRegionCommands";
 import { SettingsPanel } from "../SettingsPanel";
 import type { useAppearanceState } from "../state/useAppearanceState";
@@ -78,6 +80,13 @@ export function useEditorSettingsPanelProps(input: Input): ComponentProps<typeof
 
 	const clipAudioReset = useClipAudioReset(timeline);
 
+	const guestTimeMs = mapTimelineTimeToSourceTime(currentTime * 1000, timeline.clipRegions);
+	const guestSegment =
+		appearance.guestCamera?.segments.find(
+			(segment) => guestTimeMs >= segment.startMs && guestTimeMs < segment.endMs,
+		) ?? appearance.guestCamera?.segments[0];
+	const guestWebcamPreviewSrc = useGuestCameraSource(guestSegment?.videoPath);
+
 	return {
 		...clipAudioReset,
 		panelMode: "editor",
@@ -100,6 +109,13 @@ export function useEditorSettingsPanelProps(input: Input): ComponentProps<typeof
 		onClipDelete: clipCommands.handleClipDelete,
 		selectedAudioId: timeline.selectedAudioId,
 		selectedAudioVolume: selectedAudio?.volume ?? null,
+		selectedGuestAudioOffsetMs: selectedAudio?.guestSourceRange
+			? (selectedAudio.guestAudioOffsetMs ?? 0)
+			: undefined,
+		guestAudioOffsetLimitMs: selectedAudio?.guestSourceRange
+			? getGuestAudioOffsetLimitMs(selectedAudio.guestSourceRange)
+			: 0,
+		onGuestAudioOffsetChange: audioCommands.handleGuestAudioOffsetChange,
 		selectedAudioNormalize:
 			selectedAudio?.normalize ?? (timeline.selectedAudioId ? false : null),
 		onAudioVolumeChange: audioCommands.handleAudioVolumeChange,
@@ -179,6 +195,21 @@ export function useEditorSettingsPanelProps(input: Input): ComponentProps<typeof
 			mapTimelineTimeToSourceTime(currentTime * 1000, timeline.clipRegions) / 1000,
 		webcamPreviewPlaying: isPlaying,
 		onWebcamChange: appearance.setWebcam,
+		guestWebcam:
+			guestSegment && appearance.guestCamera
+				? {
+						...appearance.guestCamera.webcam,
+						sourcePath: guestSegment.videoPath,
+					}
+				: undefined,
+		guestWebcamPreviewSrc,
+		guestWebcamPreviewTime: guestSegment
+			? Math.max(0, guestTimeMs - guestSegment.startMs) / 1000
+			: 0,
+		onGuestWebcamChange: (webcam) =>
+			appearance.setGuestCamera(
+				(current) => current && { ...current, webcam: { ...webcam, sourcePath: null } },
+			),
 		onUploadWebcam: handleUploadWebcam,
 		onClearWebcam: handleClearWebcam,
 		padding: appearance.padding,

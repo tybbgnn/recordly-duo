@@ -29,12 +29,14 @@ export async function startNativeRecorder(
 		selectedSource,
 		useNativeWindowsCapture,
 		micLabel,
+		callMicrophone,
 		shouldWarmStartNativeCapture,
 		startWasCancelled,
 	}: {
 		selectedSource: ProcessedDesktopSource;
 		useNativeWindowsCapture: boolean;
 		micLabel?: string;
+		callMicrophone?: MediaStreamTrack;
 		shouldWarmStartNativeCapture: boolean;
 		startWasCancelled: () => boolean;
 	},
@@ -64,7 +66,7 @@ export async function startNativeRecorder(
 
 	const nativeResult = await window.electronAPI.startNativeScreenRecording(selectedSource, {
 		capturesSystemAudio: systemAudioEnabled,
-		capturesMicrophone: microphoneEnabled,
+		capturesMicrophone: microphoneEnabled && !callMicrophone,
 		microphoneDeviceId,
 		microphoneLabel: micLabel,
 	});
@@ -158,18 +160,19 @@ export async function startNativeRecorder(
 
 		const mainStartedAt = Date.now();
 		microphoneFallback.resetStartDelay();
-		beginWebcamCapture();
 		resetRecordingClock(mainStartedAt);
+		beginWebcamCapture();
 		webcamTimeOffsetMs.current =
 			webcamStartTime.current === null ? 0 : webcamStartTime.current - mainStartedAt;
 
 		// When native mic capture is unavailable or explicitly bypassed,
 		// record mic via browser getUserMedia as a sidecar file.
-		if (nativeResult.microphoneFallbackRequired && microphoneEnabled) {
+		if (microphoneEnabled && (callMicrophone || nativeResult.microphoneFallbackRequired)) {
 			void logNativeCaptureDiagnostics("start-browser-microphone-fallback");
 			console.info("Using browser microphone processing for this recording.");
 			const microphoneStarted = await microphoneFallback.start({
 				microphoneDeviceId,
+				...(callMicrophone ? { sharedTrack: callMicrophone } : {}),
 				mainStartedAt,
 				startWasCancelled,
 			});

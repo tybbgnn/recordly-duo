@@ -1,3 +1,4 @@
+import type { GuestCamera } from "@/components/video-editor/guestMedia";
 import type { CursorIdleHideSettings } from "@/components/video-editor/videoPlayback/cursorIdleVisibility";
 import type {
 	AnnotationRegion,
@@ -49,6 +50,7 @@ export interface GifExporterConfig {
 	cropRegion: CropRegion;
 	webcam?: WebcamOverlaySettings;
 	webcamUrl?: string | null;
+	guestCamera?: GuestCamera | null;
 	annotationRegions?: AnnotationRegion[];
 	autoCaptions?: CaptionCue[];
 	autoCaptionSettings?: AutoCaptionSettings;
@@ -149,6 +151,7 @@ export function buildGifFrameRendererConfig(
 		cropRegion: config.cropRegion,
 		webcam: config.webcam,
 		webcamUrl: config.webcamUrl,
+		guestCamera: config.guestCamera,
 		videoWidth: videoInfo.width,
 		videoHeight: videoInfo.height,
 		annotationRegions: config.annotationRegions,

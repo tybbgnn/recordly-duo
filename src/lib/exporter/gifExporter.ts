@@ -14,6 +14,12 @@ export {
 } from "./gifExporterConfig";
 
 import { FrameRenderer } from "./frameRenderer";
+import { FrameRenderer as GuestFrameRenderer } from "./modernFrameRenderer";
+
+type GifFrameRenderer = Pick<
+	FrameRenderer,
+	"initialize" | "renderFrame" | "getCanvas" | "cancelPendingMedia" | "destroy"
+>;
 
 import { optimizeGif } from "./gifOptimization";
 
@@ -39,7 +45,7 @@ function createGifEncoder(config: GifExporterConfig): StreamingGifEncoder {
 export class GifExporter {
 	private config: GifExporterConfig;
 	private streamingDecoder: StreamingVideoDecoder | null = null;
-	private renderer: FrameRenderer | null = null;
+	private renderer: GifFrameRenderer | null = null;
 	private encoder: StreamingGifEncoder | null = null;
 	private cancelled = false;
 	private cancelEstimate: (() => void) | undefined;
@@ -66,7 +72,7 @@ export class GifExporter {
 			maxDecodeQueue: this.config.maxDecodeQueue ?? 4,
 			maxPendingFrames: this.config.maxPendingFrames ?? 4,
 		});
-		let renderer: FrameRenderer | undefined;
+		let renderer: GifFrameRenderer | undefined;
 		let gif: StreamingGifEncoder | undefined;
 		const abortError = () => new DOMException("GIF size estimate cancelled", "AbortError");
 		const checkAbort = () => {
@@ -99,7 +105,10 @@ export class GifExporter {
 				if (totalFrames <= 0) throw new Error("No frames available to estimate");
 				const sampleLimit = Math.min(totalFrames, 60);
 				const sampleStart = Math.floor((totalFrames - sampleLimit) / 2);
-				renderer = new FrameRenderer({
+				const Renderer = this.config.guestCamera?.webcam.enabled
+					? GuestFrameRenderer
+					: FrameRenderer;
+				renderer = new Renderer({
 					...buildGifFrameRendererConfig(this.config, videoInfo),
 					preferMediaElementSampling: true,
 				});
@@ -194,7 +203,10 @@ export class GifExporter {
 			if (this.cancelled) throw new Error("Export cancelled");
 
 			// Initialize frame renderer
-			this.renderer = new FrameRenderer(buildGifFrameRendererConfig(this.config, videoInfo));
+			const Renderer = this.config.guestCamera?.webcam.enabled
+				? GuestFrameRenderer
+				: FrameRenderer;
+			this.renderer = new Renderer(buildGifFrameRendererConfig(this.config, videoInfo));
 			await this.renderer.initialize();
 			if (this.cancelled) throw new Error("Export cancelled");
 

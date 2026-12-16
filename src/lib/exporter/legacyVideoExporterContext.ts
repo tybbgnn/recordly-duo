@@ -1,3 +1,4 @@
+import type { GuestCamera } from "@/components/video-editor/guestMedia";
 import type { CursorIdleHideSettings } from "@/components/video-editor/videoPlayback/cursorIdleVisibility";
 import type {
 	AnnotationRegion,
@@ -65,6 +66,7 @@ export interface VideoExporterConfig extends ExportConfig {
 	cropRegion: CropRegion;
 	webcam?: WebcamOverlaySettings;
 	webcamUrl?: string | null;
+	guestCamera?: GuestCamera | null;
 	annotationRegions?: AnnotationRegion[];
 	autoCaptions?: CaptionCue[];
 	autoCaptionSettings?: AutoCaptionSettings;
@@ -141,7 +143,10 @@ export function hasNonDefaultSourceTrackSettings(
 export interface LegacyVideoExporterContext {
 	config: VideoExporterConfig;
 	streamingDecoder: StreamingVideoDecoder | null;
-	renderer: FrameRenderer | null;
+	renderer: Pick<
+		FrameRenderer,
+		"initialize" | "renderFrame" | "getCanvas" | "cancelPendingMedia" | "destroy"
+	> | null;
 	encoder: VideoEncoder | null;
 	muxer: VideoMuxer | null;
 	audioProcessor: AudioProcessor | null;

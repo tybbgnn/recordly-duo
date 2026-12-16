@@ -371,6 +371,9 @@
 	"audio": {
 		"title": "오디오",
 		"volumeTitle": "오디오",
+		"guestAudioOffset": "게스트 오디오 동기화",
+		"guestAudioEarlier": "{{ms}}ms 앞당김",
+		"guestAudioLater": "{{ms}}ms 지연",
 		"volume": "볼륨",
 		"normalize": "정규화",
 		"sourceTracksTitle": "클립 소스 오디오",

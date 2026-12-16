@@ -389,6 +389,9 @@
 	"audio": {
 		"title": "Audio",
 		"volumeTitle": "Audio",
+		"guestAudioOffset": "Guest audio sync",
+		"guestAudioEarlier": "{{ms}} ms earlier",
+		"guestAudioLater": "{{ms}} ms later",
 		"volume": "Volume",
 		"normalize": "Normalize",
 		"sourceTracksTitle": "Clip Source Audio",

@@ -72,7 +72,13 @@ export function useClipRegionCommands({
 			setClipRegions(next);
 			setZoomRegions((current) => rippleRegions(current, clipRegions, next));
 			setAnnotationRegions((current) => rippleRegions(current, clipRegions, next));
-			setAudioRegions((current) => rippleRegionAnchors(current, clipRegions, next));
+			setAudioRegions((current) =>
+				current.map((region) =>
+					region.guestSourceRange
+						? region
+						: rippleRegionAnchors([region], clipRegions, next)[0],
+				),
+			);
 		},
 		[clipRegions, setClipRegions, setZoomRegions, setAnnotationRegions, setAudioRegions],
 	);

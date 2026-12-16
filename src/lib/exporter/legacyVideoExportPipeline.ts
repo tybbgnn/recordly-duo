@@ -1,6 +1,7 @@
 import { AudioProcessor, isAacAudioEncodingSupported } from "./audioEncoder";
 import { requiresClipTimelineRendering } from "./clipTimeline";
 import { FrameRenderer } from "./frameRenderer";
+import { FrameRenderer as GuestFrameRenderer } from "./modernFrameRenderer";
 import type { LegacyVideoExporterContext } from "./legacyVideoExporterContext";
 import { VideoMuxer } from "./muxer";
 import { StreamingVideoDecoder } from "./streamingDecoder";
@@ -91,7 +92,10 @@ export async function runLegacyVideoExport(
 		}
 
 		// Initialize frame renderer
-		context.renderer = new FrameRenderer({
+		const Renderer = context.config.guestCamera?.webcam.enabled
+			? GuestFrameRenderer
+			: FrameRenderer;
+		context.renderer = new Renderer({
 			timelineEffects: context.config.clipRegions !== undefined,
 			width: context.config.width,
 			height: context.config.height,
@@ -117,6 +121,7 @@ export async function runLegacyVideoExport(
 			cropRegion: context.config.cropRegion,
 			webcam: context.config.webcam,
 			webcamUrl: context.config.webcamUrl,
+			guestCamera: context.config.guestCamera,
 			videoWidth: videoInfo.width,
 			videoHeight: videoInfo.height,
 			annotationRegions: context.config.annotationRegions,

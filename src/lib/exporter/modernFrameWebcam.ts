@@ -21,14 +21,13 @@ export class FrameWebcam {
 	constructor(
 		private readonly context: Pick<
 			FrameRenderContext,
-			| "scene"
-			| "textures"
-			| "currentVideoTime"
-			| "config"
-			| "webcamFrames"
-			| "webcamMedia"
-			| "motion"
-		>,
+			"textures" | "currentVideoTime" | "config" | "webcamFrames" | "webcamMedia" | "motion"
+		> & {
+			scene: Pick<
+				FrameRenderContext["scene"],
+				"webcamRootContainer" | "webcamContainer" | "webcamMaskGraphics"
+			>;
+		},
 	) {}
 
 	webcamMotionBlur = new WebcamMotionBlur();

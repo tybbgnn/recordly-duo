@@ -1,3 +1,4 @@
+import type { GuestCamera } from "../guestMedia";
 import { Application, Container, Sprite } from "pixi.js";
 import type React from "react";
 import type { CursorIdleHideSettings } from "@/components/video-editor/videoPlayback/cursorIdleVisibility";
@@ -79,6 +80,7 @@ export interface VideoPlaybackProps {
 	padding?: Padding | number;
 	cropRegion?: import("../types").CropRegion;
 	webcam?: WebcamOverlaySettings;
+	guestCamera?: GuestCamera | null;
 	webcamVideoPath?: string | null;
 	aspectRatio: AspectRatio;
 	annotationRegions?: AnnotationRegion[];

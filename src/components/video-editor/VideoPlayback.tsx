@@ -1,4 +1,5 @@
-import { forwardRef } from "react";
+import { forwardRef, useCallback, useMemo } from "react";
+import { useGuestCameraSource } from "./hooks/useGuestCameraSource";
 import { PlaybackView } from "./videoPlayback/PlaybackView";
 import { resolveVideoPlaybackProps } from "./videoPlayback/playbackProps";
 import type { VideoPlaybackProps, VideoPlaybackRef } from "./videoPlayback/playbackTypes";
@@ -16,6 +17,8 @@ import { usePlaybackTransport } from "./videoPlayback/usePlaybackTransport";
 import { usePlaybackWallpaper } from "./videoPlayback/usePlaybackWallpaper";
 import { usePlaybackWebcamLayout } from "./videoPlayback/usePlaybackWebcamLayout";
 import { usePlaybackWebcamSync } from "./videoPlayback/usePlaybackWebcamSync";
+
+import { usePreviewWebcamState } from "./videoPlayback/usePreviewWebcamState";
 
 export type { VideoPlaybackRef } from "./videoPlayback/playbackTypes";
 
@@ -35,9 +38,46 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>((props, r
 		...webcamLayout,
 		...layout,
 	});
+	const sourceTimeMs = state.currentTime * 1000;
+	const guestCamera = props.guestCamera;
+	const guestSegment = state.isGap
+		? undefined
+		: guestCamera?.segments.find(
+				(segment) => sourceTimeMs >= segment.startMs && sourceTimeMs < segment.endMs,
+			);
+	const guestSource = guestSegment?.videoPath;
+	const guestUrl = useGuestCameraSource(guestSource);
+	const guestWebcam = useMemo(
+		() =>
+			guestCamera && guestSegment
+				? {
+						...guestCamera.webcam,
+						sourcePath: guestSegment.videoPath,
+						timeOffsetMs: guestSegment.startMs + guestCamera.webcam.timeOffsetMs,
+					}
+				: undefined,
+		[guestCamera, guestSegment],
+	);
+	const guestWebcamState = usePreviewWebcamState({ webcamVideoPath: guestUrl });
+	const guestInput = {
+		...input,
+		...state,
+		...guestWebcamState,
+		webcam: guestWebcam,
+		webcamVideoPath: guestUrl,
+	};
+	const guestLayout = usePlaybackWebcamLayout(guestInput);
+	const guestSync = usePlaybackWebcamSync({ ...guestInput, ...layout, ...guestLayout });
+	const applyWebcamLayers = useCallback(
+		(scale: number) => {
+			webcamLayout.applyWebcamBubbleLayout(scale);
+			guestLayout.applyWebcamBubbleLayout(scale);
+		},
+		[webcamLayout.applyWebcamBubbleLayout, guestLayout.applyWebcamBubbleLayout],
+	);
 	usePlaybackRenderer({ ...input, ...state, ...layout });
 	usePlaybackTransport({ ...input, ...state });
-	usePlaybackTicker({ ...input, ...state, ...webcamLayout });
+	usePlaybackTicker({ ...input, ...state, applyWebcamBubbleLayout: applyWebcamLayers });
 	usePlaybackCursorSettings({ ...input, ...state });
 	const wallpaper = usePlaybackWallpaper({ ...input, ...state });
 	return (
@@ -49,6 +89,9 @@ const VideoPlayback = forwardRef<VideoPlaybackRef, VideoPlaybackProps>((props, r
 			{...controls}
 			{...webcamSync}
 			{...wallpaper}
+			guestCameraLayer={
+				guestWebcam ? { ...guestInput, ...guestLayout, ...guestSync } : undefined
+			}
 		/>
 	);
 });

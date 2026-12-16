@@ -214,8 +214,8 @@ export async function startBrowserRecorder(
 	};
 	const mainStartedAt = Date.now();
 	if (startWasCancelled()) return;
-	beginWebcamCapture();
 	resetRecordingClock(mainStartedAt);
+	beginWebcamCapture();
 	webcamTimeOffsetMs.current =
 		webcamStartTime.current === null ? 0 : webcamStartTime.current - mainStartedAt;
 	recorder.start(RECORDER_TIMESLICE_MS);

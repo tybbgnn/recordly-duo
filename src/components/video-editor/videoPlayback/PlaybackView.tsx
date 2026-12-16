@@ -1,5 +1,4 @@
 import { formatAspectRatioForCSS } from "@/utils/aspectRatioUtils";
-import { GLASS_RIM_COLOR } from "../glassRim";
 import { PlaybackAnnotations } from "./PlaybackAnnotations";
 import { PlaybackCaptions } from "./PlaybackCaptions";
 import type { PlaybackProps } from "./playbackProps";
@@ -9,7 +8,7 @@ import type { usePlaybackState } from "./usePlaybackState";
 import type { usePlaybackWallpaper } from "./usePlaybackWallpaper";
 import type { usePlaybackWebcamLayout } from "./usePlaybackWebcamLayout";
 import type { usePlaybackWebcamSync } from "./usePlaybackWebcamSync";
-import { isWebcamVisibleAtSourceTime } from "./webcamSync";
+import { PlaybackWebcam, type PlaybackWebcamInput } from "./PlaybackWebcam";
 export type PlaybackViewInput = Pick<
 	ReturnType<typeof usePlaybackState> &
 		PlaybackProps &
@@ -81,8 +80,11 @@ export type PlaybackViewInput = Pick<
 	| "onDurationChange"
 	| "onError"
 >;
-export function PlaybackView(input: PlaybackViewInput) {
+export function PlaybackView(
+	input: PlaybackViewInput & { guestCameraLayer?: PlaybackWebcamInput },
+) {
 	const {
+		guestCameraLayer,
 		previewFrameRef,
 		aspectRatio,
 		nativeAspectRatio,
@@ -102,18 +104,6 @@ export function PlaybackView(input: PlaybackViewInput) {
 		handleOverlayPointerUp,
 		handleOverlayPointerLeave,
 		focusIndicatorRef,
-		webcamBlurCanvasRef,
-		webcam,
-		webcamVideoPath,
-		webcamBubbleRef,
-		currentTime,
-		webcamBubbleInnerRef,
-		webcamVideoDimensions,
-		webcamMediaSynchronized,
-		webcamMirror,
-		webcamCropPreviewContentStyle,
-		webcamVideoRef,
-		handleWebcamMediaReady,
 		te,
 		annotationFrameStore,
 		clipPlaybackRef,
@@ -214,86 +204,8 @@ export function PlaybackView(input: PlaybackViewInput) {
 						className="absolute rounded-md border border-[#2563EB]/80 bg-[#2563EB]/20 shadow-[0_0_0_1px_rgba(37,99,235,0.35)]"
 						style={{ display: "none", pointerEvents: "none" }}
 					/>
-					<>
-						<canvas
-							ref={webcamBlurCanvasRef}
-							data-webcam-motion-blur
-							data-webcam-frame-style={webcam?.previewFrame ?? "soft-blur"}
-							aria-hidden="true"
-							className="pointer-events-none absolute"
-							style={{ display: "none" }}
-						/>
-						{webcam && webcamVideoPath ? (
-							<div
-								ref={webcamBubbleRef}
-								data-webcam-overlay
-								data-webcam-ready={Boolean(
-									webcamVideoDimensions && webcamMediaSynchronized,
-								)}
-								className="absolute"
-								style={{
-									display:
-										webcam.enabled &&
-										!isGap &&
-										isWebcamVisibleAtSourceTime(webcam, currentTime)
-											? "block"
-											: "none",
-									pointerEvents: "none",
-								}}
-							>
-								<div
-									ref={webcamBubbleInnerRef}
-									className="relative h-full w-full overflow-hidden"
-								>
-									<div
-										className="pointer-events-none absolute inset-0 overflow-hidden"
-										style={{
-											opacity:
-												webcamVideoDimensions && webcamMediaSynchronized
-													? 1
-													: 0,
-											transform: webcamMirror ? "scaleX(-1)" : undefined,
-										}}
-									>
-										<div
-											className="pointer-events-none absolute"
-											style={webcamCropPreviewContentStyle}
-										>
-											<video
-												crossOrigin="anonymous"
-												ref={webcamVideoRef}
-												src={webcamVideoPath}
-												className="pointer-events-none absolute inset-0 block h-full w-full object-fill"
-												muted
-												loop={webcam?.loop}
-												playsInline
-												preload="auto"
-												aria-hidden="true"
-												onLoadedMetadata={handleWebcamMediaReady}
-												onLoadedData={handleWebcamMediaReady}
-												onCanPlay={handleWebcamMediaReady}
-												onSeeked={handleWebcamMediaReady}
-											/>
-										</div>
-									</div>
-									<svg
-										data-webcam-glass-rim
-										aria-hidden="true"
-										focusable="false"
-										className="pointer-events-none absolute inset-0 h-full w-full"
-										style={{
-											opacity:
-												webcamVideoDimensions && webcamMediaSynchronized
-													? 1
-													: 0,
-										}}
-									>
-										<path fill="none" stroke={GLASS_RIM_COLOR} />
-									</svg>
-								</div>
-							</div>
-						) : null}
-					</>
+					<PlaybackWebcam {...input} />
+					{guestCameraLayer && <PlaybackWebcam {...guestCameraLayer} />}
 					<PlaybackCaptions {...input} />
 					<div
 						className="absolute inset-0"

@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import { toast } from "@/components/ui/toast";
 import { translate } from "@/i18n/runtime";
+import type { GuestSegment } from "@/types/guestRecording";
 import type { RecorderCoreContext } from "./recorderContext";
 export function useRecorderEditorSession(
 	context: Pick<
@@ -88,15 +89,16 @@ export function useRecorderEditorSession(
 	);
 
 	const finalizeRecordingSession = useCallback(
-		async (videoPath: string, webcamPath: string | null) => {
+		async (videoPath: string, webcamPath: string | null, guestSegments?: GuestSegment[]) => {
 			const start = performance.now();
 			console.log("[PERF:RENDERER] Finalize Session & Switch to Editor: STARTED");
 			const shouldHideOverlayCursor = hideEditorOverlayCursorByDefault.current;
 			try {
-				if (webcamPath) {
+				if (webcamPath || guestSegments?.length) {
 					await window.electronAPI.setCurrentRecordingSession({
 						videoPath,
 						webcamPath,
+						...(guestSegments?.length ? { guestSegments } : {}),
 						timeOffsetMs: webcamTimeOffsetMs.current,
 						hideOverlayCursorByDefault: shouldHideOverlayCursor,
 					});

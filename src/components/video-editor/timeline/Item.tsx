@@ -44,6 +44,7 @@ interface ItemProps {
 	span: Span;
 	rowId: string;
 	disabled?: boolean;
+	dragDisabled?: boolean;
 	children: React.ReactNode;
 	isSelected?: boolean;
 	onSelect?: () => void;
@@ -84,6 +85,7 @@ export default function Item({
 	displaySpan: suppliedDisplaySpan,
 	rowId,
 	disabled = false,
+	dragDisabled = false,
 	isSelected = false,
 	onSelect,
 	onDoubleClick,
@@ -276,7 +278,7 @@ export default function Item({
 		// Keep the measured layout fixed during pickup. Moving it as part of a
 		// preview makes dnd-kit compensate its delta and can swallow pointer moves.
 		span: dragOriginRef.current?.displaySpan ?? displaySpan,
-		disabled: disabled || isLoading,
+		disabled: disabled || dragDisabled || isLoading,
 		data: {
 			rowId,
 			span,
@@ -400,6 +402,18 @@ export default function Item({
 			data-selected={isSelected}
 			{...listeners}
 			{...attributes}
+			aria-disabled={dragDisabled ? undefined : attributes["aria-disabled"]}
+			onKeyDown={
+				dragDisabled
+					? (event) => {
+							if (event.key !== "Enter" && event.key !== " ") return;
+							event.preventDefault();
+							event.stopPropagation();
+							onSelect?.();
+							onSelectId?.(id, event.shiftKey);
+						}
+					: undefined
+			}
 			data-timeline-item="true"
 			data-variant={variant}
 			data-start-ms={span.start}

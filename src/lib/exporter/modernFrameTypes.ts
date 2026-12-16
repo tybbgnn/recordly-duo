@@ -1,3 +1,4 @@
+import type { GuestCamera } from "@/components/video-editor/guestMedia";
 import type { CursorIdleHideSettings } from "@/components/video-editor/videoPlayback/cursorIdleVisibility";
 import { Container, Sprite, Texture } from "pixi.js";
 import { buildActiveCaptionLayout } from "@/components/video-editor/captionLayout";
@@ -44,6 +45,7 @@ export interface FrameRenderConfig {
 	cropRegion: CropRegion;
 	webcam?: WebcamOverlaySettings;
 	webcamUrl?: string | null;
+	guestCamera?: GuestCamera | null;
 	videoWidth: number;
 	videoHeight: number;
 	annotationRegions?: AnnotationRegion[];

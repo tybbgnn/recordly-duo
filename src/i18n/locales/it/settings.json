@@ -371,6 +371,9 @@
 	"audio": {
 		"title": "Audio",
 		"volumeTitle": "Audio",
+		"guestAudioOffset": "Sincronizzazione audio dell’ospite",
+		"guestAudioEarlier": "{{ms}} ms prima",
+		"guestAudioLater": "{{ms}} ms dopo",
 		"volume": "Volume",
 		"normalize": "Normalizza",
 		"sourceTracksTitle": "Audio sorgente clip",

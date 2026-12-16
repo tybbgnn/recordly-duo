@@ -87,6 +87,7 @@ export function useRecorderControls(
 		| "startRecording"
 		| "stopRecording"
 	>,
+	stopGuestCapture?: () => unknown,
 ) {
 	const {
 		recordingActive,
@@ -289,6 +290,7 @@ export function useRecorderControls(
 	const cancelRecording = useCallback(async () => {
 		recordingStartGeneration.current += 1;
 		if (!recordingActive.current) return false;
+		stopGuestCapture?.();
 
 		try {
 			// Discard webcam recording regardless of recording mode
@@ -379,6 +381,7 @@ export function useRecorderControls(
 			return false;
 		}
 	}, [
+		stopGuestCapture,
 		cleanupCapturedMedia,
 		discardActiveNativeCapture,
 		markRecordingResumed,

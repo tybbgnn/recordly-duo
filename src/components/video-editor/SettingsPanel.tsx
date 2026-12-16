@@ -84,6 +84,10 @@ export function SettingsPanel(input: SettingsPanelProps) {
 		webcamPreviewCurrentTime,
 		webcamPreviewPlaying,
 		onWebcamChange,
+		guestWebcam,
+		guestWebcamPreviewSrc,
+		guestWebcamPreviewTime,
+		onGuestWebcamChange,
 		onUploadWebcam,
 		autoCaptions,
 		autoCaptionSettings,
@@ -247,15 +251,31 @@ export function SettingsPanel(input: SettingsPanelProps) {
 				);
 			case "webcam":
 				return (
-					<WebcamSettings
-						advanced={advanced}
-						webcam={webcam}
-						webcamPreviewSrc={webcamPreviewSrc}
-						webcamPreviewCurrentTime={webcamPreviewCurrentTime}
-						webcamPreviewPlaying={webcamPreviewPlaying}
-						onWebcamChange={onWebcamChange}
-						onUploadWebcam={onUploadWebcam}
-					/>
+					<div className="flex flex-col gap-5">
+						{guestWebcam && <p className="text-sm font-medium">Host camera</p>}
+						<WebcamSettings
+							advanced={advanced}
+							webcam={webcam}
+							webcamPreviewSrc={webcamPreviewSrc}
+							webcamPreviewCurrentTime={webcamPreviewCurrentTime}
+							webcamPreviewPlaying={webcamPreviewPlaying}
+							onWebcamChange={onWebcamChange}
+							onUploadWebcam={onUploadWebcam}
+						/>
+						{guestWebcam && (
+							<div className="flex flex-col gap-3 border-t border-border pt-4">
+								<p className="text-sm font-medium">Guest camera</p>
+								<WebcamSettings
+									advanced={advanced}
+									webcam={guestWebcam}
+									webcamPreviewSrc={guestWebcamPreviewSrc ?? null}
+									webcamPreviewCurrentTime={guestWebcamPreviewTime ?? 0}
+									webcamPreviewPlaying={webcamPreviewPlaying}
+									onWebcamChange={onGuestWebcamChange}
+								/>
+							</div>
+						)}
+					</div>
 				);
 			default:
 				return sceneSectionContent;

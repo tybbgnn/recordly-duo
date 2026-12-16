@@ -356,10 +356,14 @@ export function useAudioPreviewSync({
 
 			if (isPlaying && isInRegion) {
 				enablePitchPreservingPlayback(audio);
-				const audioOffset = (currentTimeMs - startMs) / 1000;
+				const playbackRate = track.timelineBinding.playbackRate ?? 1;
+				const audioOffset =
+					((track.timelineBinding.sourceOffsetMs ?? 0) +
+						(currentTimeMs - startMs) * playbackRate) /
+					1000;
 				syncPreviewAudioTime(audio, audioOffset, 0.2);
 				const syncedPlaybackRate = getMediaSyncPlaybackRate({
-					basePlaybackRate: 1,
+					basePlaybackRate: playbackRate,
 					currentTime: audio.currentTime,
 					targetTime: audioOffset,
 				});

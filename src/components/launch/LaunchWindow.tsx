@@ -10,6 +10,8 @@ import {
 	VideoCameraIcon,
 	VideoCameraSlashIcon,
 } from "@/components/ui/icons";
+import { GuestControls } from "@/features/guest/GuestControls";
+import { guestSession } from "@/features/guest/GuestSession";
 import { toast } from "@/components/ui/toast";
 import { useScopedT } from "../../contexts/I18nContext";
 import { useMicrophoneDevices } from "../../hooks/useMicrophoneDevices";
@@ -466,13 +468,31 @@ function LaunchWindowContent() {
 	const hudBar = (
 		<div
 			ref={hudBarTransformRef}
-			className={showRecordingWebcamPreview ? styles.webcamHudDock : undefined}
+			className={showRecordingWebcamPreview ? styles.webcamHudDock : styles.hudBarAnchor}
 			style={{
 				transform: showRecordingWebcamPreview
 					? undefined
 					: `translate3d(${recordingHudOffset.x}px, ${recordingHudOffset.y}px, 0)`,
 			}}
 		>
+			{platform === "darwin" && (
+				<div className={styles.guestPanel}>
+					<GuestControls
+						busy={recording || finalizing || restarting || countdownActive}
+						onInvite={async () => {
+							for (const device of ["camera", "microphone"] as const) {
+								const permission =
+									await window.electronAPI.requestMediaPermission(device);
+								if (!permission.granted)
+									throw new Error(
+										`Allow Recordly to access the ${device} in System Settings.`,
+									);
+							}
+							await guestSession.open(webcamDeviceId, microphoneDeviceId);
+						}}
+					/>
+				</div>
+			)}
 			<div
 				ref={hudBarRef}
 				data-hud-surface

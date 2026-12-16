@@ -10,6 +10,8 @@ describe("resolveRecordedVideoStoragePath", () => {
 		"recording-1720588800000.mp4",
 		"recording-1720588800000-webcam.webm",
 		"recording-1720588800000-webcam.mp4",
+		"recording-1720588800000-guest-0-video.webm",
+		"recording-1720588800000-guest-0-audio.webm",
 	])("accepts an app-generated recording name: %s", (fileName) => {
 		expect(resolveRecordedVideoStoragePath(recordingsDir, fileName)).toBe(
 			path.resolve(recordingsDir, fileName),

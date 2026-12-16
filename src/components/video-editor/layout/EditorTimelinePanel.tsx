@@ -55,6 +55,19 @@ export function EditorTimelinePanel(props: Props) {
 		handleSelectAnnotation,
 	} = props;
 
+	const audioRegionParentId = (id: string) =>
+		audio.playbackAudioRegions.find((region) => region.id === id)?.sourceRegionId ?? id;
+	const selectedAudioRegion =
+		audio.playbackAudioRegions.find(
+			(region) =>
+				(region.sourceRegionId ?? region.id) === timeline.selectedAudioId &&
+				currentTime * 1000 >= region.startMs &&
+				currentTime * 1000 < region.endMs,
+		) ??
+		audio.playbackAudioRegions.find(
+			(region) => (region.sourceRegionId ?? region.id) === timeline.selectedAudioId,
+		);
+
 	return (
 		<div
 			ref={props.panelRef}
@@ -91,12 +104,21 @@ export function EditorTimelinePanel(props: Props) {
 				onClipSpanChange={clipCommands.handleClipSpanChange}
 				selectedClipId={timeline.selectedClipId}
 				onSelectClip={clipCommands.handleSelectClip}
-				audioRegions={timeline.audioRegions}
+				audioRegions={audio.playbackAudioRegions}
 				onAudioAdded={audioCommands.handleAudioAdded}
-				onAudioSpanChange={audioCommands.handleAudioSpanChange}
-				onAudioDelete={audioCommands.handleAudioDelete}
-				selectedAudioId={timeline.selectedAudioId}
-				onSelectAudio={audioCommands.handleSelectAudio}
+				onAudioSpanChange={(id, span, trackIndex) => {
+					if (
+						audio.playbackAudioRegions.find((region) => region.id === id)
+							?.guestSourceRange
+					)
+						return;
+					audioCommands.handleAudioSpanChange(id, span, trackIndex);
+				}}
+				onAudioDelete={(id) => audioCommands.handleAudioDelete(audioRegionParentId(id))}
+				selectedAudioId={selectedAudioRegion?.id ?? null}
+				onSelectAudio={(id) =>
+					audioCommands.handleSelectAudio(id === null ? null : audioRegionParentId(id))
+				}
 				captionRegions={projection.effectiveCaptionRegions}
 				onCaptionSpanChange={(id, span) => {
 					const fragment = projection.effectiveCaptionRegions.find(
