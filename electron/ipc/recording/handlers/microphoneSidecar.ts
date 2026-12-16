@@ -36,6 +36,7 @@ export function registerMicrophoneSidecar() {
 		) => {
 			const baseName = videoPath.replace(/\.[^.]+$/, "");
 			const sidecarPath = `${baseName}.mic.wav`;
+			const tempSidecarPath = `${sidecarPath}.tmp`;
 			const sourceWebmPath = `${baseName}.mic.source.webm`;
 			const tempWebmPath = `${sourceWebmPath}.tmp`;
 
@@ -62,10 +63,13 @@ export function registerMicrophoneSidecar() {
 						].join(","),
 						"-c:a",
 						"pcm_s16le",
-						sidecarPath,
+						"-f",
+						"wav",
+						tempSidecarPath,
 					],
 					{ timeout: 120000, maxBuffer: 10 * 1024 * 1024 },
 				);
+				await fs.rename(tempSidecarPath, sidecarPath);
 				if (shouldKeepRecordingAudioSidecars()) {
 					await fs.rename(tempWebmPath, sourceWebmPath).catch(async () => {
 						await fs.copyFile(tempWebmPath, sourceWebmPath);
@@ -159,7 +163,7 @@ export function registerMicrophoneSidecar() {
 			} catch (error) {
 				await Promise.all([
 					fs.rm(tempWebmPath, { force: true }).catch(() => undefined),
-					fs.rm(sidecarPath, { force: true }).catch(() => undefined),
+					fs.rm(tempSidecarPath, { force: true }).catch(() => undefined),
 				]);
 				console.error("Failed to store microphone sidecar:", error);
 				return { success: false, error: String(error) };

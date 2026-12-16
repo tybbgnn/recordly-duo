@@ -479,6 +479,7 @@ function LaunchWindowContent() {
 				<div className={styles.guestPanel}>
 					<GuestControls
 						busy={recording || finalizing || restarting || countdownActive}
+						hasSelectedSource={hasSelectedSource}
 						onInvite={async () => {
 							for (const device of ["camera", "microphone"] as const) {
 								const permission =

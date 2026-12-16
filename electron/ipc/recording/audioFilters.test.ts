@@ -57,8 +57,8 @@ describe("browser microphone sidecar post-processing", () => {
 	});
 
 	it("adds bounded speech gain only for the no-AGC browser mic profile", () => {
-		expect(getBrowserMicSidecarFilters("processed")).toEqual(BROWSER_MIC_SIDECAR_FILTERS);
-		expect(getBrowserMicSidecarFilters("no-agc")).toEqual([
+		expect(getBrowserMicSidecarFilters("processed", "win32")).toEqual(BROWSER_MIC_SIDECAR_FILTERS);
+		expect(getBrowserMicSidecarFilters("no-agc", "win32")).toEqual([
 			"adeclip=threshold=1",
 			"adeclick=w=40:o=75:t=3:b=2",
 			"highpass=f=85",
@@ -70,5 +70,15 @@ describe("browser microphone sidecar post-processing", () => {
 			"speechnorm=p=0.92:e=12:c=2:r=0.0005:f=0.001",
 		);
 		expect(BROWSER_MIC_SIDECAR_NO_AGC_GAIN_FILTERS).toContain("alimiter=limit=0.92:level=0");
+	});
+
+	it("avoids the expensive declip step when saving macOS browser mic audio", () => {
+		expect(getBrowserMicSidecarFilters("processed", "darwin")).toEqual(
+			BROWSER_MIC_SIDECAR_FILTERS.slice(1),
+		);
+		expect(getBrowserMicSidecarFilters("no-agc", "darwin")).toEqual([
+			...BROWSER_MIC_SIDECAR_FILTERS.slice(1, -1),
+			...BROWSER_MIC_SIDECAR_NO_AGC_GAIN_FILTERS,
+		]);
 	});
 });
