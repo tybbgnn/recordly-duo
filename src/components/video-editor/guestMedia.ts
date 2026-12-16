@@ -40,7 +40,10 @@ export function normalizeGuestCamera(input: GuestCamera | null | undefined): Gue
 	};
 }
 
-export function guestMediaFromRecording(segments: GuestSegment[]) {
+export function guestMediaFromRecording(
+	segments: GuestSegment[],
+	webcamPreferences?: WebcamOverlaySettings,
+) {
 	const guest = normalizeGuestCamera({
 		segments: segments.map((segment) => ({
 			...segment,
@@ -48,12 +51,17 @@ export function guestMediaFromRecording(segments: GuestSegment[]) {
 		})),
 		webcam: {
 			...DEFAULT_WEBCAM_OVERLAY,
-			enabled: true,
 			corner: "bottom-left",
 			positionPreset: "bottom-left",
 			positionX: 0,
 			positionY: 1,
 			mirror: false,
+			...webcamPreferences,
+			enabled: true,
+			sourcePath: null,
+			visibleRanges: undefined,
+			loop: false,
+			timeOffsetMs: 0,
 		},
 	});
 	const audio: AudioRegion[] = segments.map((segment, index) => ({

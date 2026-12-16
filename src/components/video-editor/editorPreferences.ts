@@ -1,3 +1,5 @@
+import { normalizeProjectWebcam } from "./projectWebcamNormalization";
+import { DEFAULT_WEBCAM_OVERLAY } from "./types";
 import { normalizeCustomGradients } from "./customGradients";
 import { DESKTOP_WALLPAPER } from "@/lib/desktopWallpaper";
 import { normalizeExportPreferences, type ExportPreferences } from "./exportPreferences";
@@ -78,6 +80,7 @@ export interface EditorPreset {
 }
 
 export interface EditorPreferences extends PersistedEditorControls, ExportPreferences {
+	guestWebcam: ProjectEditorState["webcam"];
 	autoApplyFreshRecordingAutoZooms: boolean;
 	borderRadiusUnit: "percent";
 	customAspectWidth: string;
@@ -135,6 +138,20 @@ export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
 	borderRadiusUnit: "percent",
 	padding: DEFAULT_EDITOR_CONTROLS.padding,
 	webcam: DEFAULT_EDITOR_CONTROLS.webcam,
+	guestWebcam: {
+		...DEFAULT_WEBCAM_OVERLAY,
+		loop: false,
+		previewFrame: "standard",
+		corner: "bottom-left",
+		positionPreset: "custom",
+		positionX: 0.05,
+		positionY: 0.95,
+		size: 20,
+		width: 20,
+		height: 50,
+		margin: 10,
+		mirror: false,
+	},
 	aspectRatio: DEFAULT_EDITOR_CONTROLS.aspectRatio,
 	...normalizeExportPreferences({}),
 	customAspectWidth: "16",
@@ -407,6 +424,17 @@ export function normalizeEditorPreferences(
 	return {
 		...normalizeEditorControls(controls, fallback),
 		...normalizeExportPreferences({ ...fallback, ...raw }),
+		guestWebcam: normalizeProjectWebcam({
+			webcam: {
+				...fallback.guestWebcam,
+				...raw.guestWebcam,
+				enabled: false,
+				sourcePath: null,
+				visibleRanges: undefined,
+				loop: false,
+				timeOffsetMs: 0,
+			},
+		}),
 		borderRadiusUnit: "percent",
 		customAspectWidth: normalizePositiveIntegerString(
 			raw.customAspectWidth,
@@ -450,8 +478,9 @@ export function loadEditorPreferences(): EditorPreferences {
 	}
 }
 
-export type EditorPreferencesPatch = Omit<Partial<EditorPreferences>, "webcam"> & {
+export type EditorPreferencesPatch = Omit<Partial<EditorPreferences>, "webcam" | "guestWebcam"> & {
 	webcam?: Partial<EditorPreferences["webcam"]>;
+	guestWebcam?: Partial<EditorPreferences["guestWebcam"]>;
 };
 
 export function saveEditorPreferences(preferences: EditorPreferencesPatch): void {
@@ -462,6 +491,7 @@ export function saveEditorPreferences(preferences: EditorPreferencesPatch): void
 				...current,
 				...preferences,
 				webcam: { ...current.webcam, ...preferences.webcam },
+				guestWebcam: { ...current.guestWebcam, ...preferences.guestWebcam },
 			},
 			current,
 		);
