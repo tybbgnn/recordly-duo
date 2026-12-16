@@ -1,5 +1,5 @@
 import VDONinja from "@vdoninja/sdk/browser";
-import { createGuestInvitation, guestInvitationUrl } from "./invitation";
+import { createGuestInvitation, GUEST_SIGNALING_HOSTS, guestInvitationUrl } from "./invitation";
 
 export type GuestStatus = "idle" | "connecting" | "waiting" | "ready" | "disconnected" | "error";
 export interface GuestSnapshot {
@@ -122,6 +122,35 @@ export class GuestSession {
 			}
 		}
 	}
+	private async connect(password: string, generation: number) {
+		for (const host of GUEST_SIGNALING_HOSTS) {
+			if (generation !== this.generation) return null;
+			const sdk = new VDONinja({
+				salt: "vdo.ninja",
+				password,
+				host: `wss://${host}`,
+				autoRecover: true,
+			});
+			this.sdk = sdk;
+			let timeout: ReturnType<typeof setTimeout> | undefined;
+			try {
+				await Promise.race([
+					sdk.connect(),
+					new Promise<never>((_, reject) => {
+						timeout = setTimeout(() => reject(new Error("Signaling connection timed out")), 6000);
+					}),
+				]);
+				return generation === this.generation ? { sdk, host } : null;
+			} catch {
+				if (generation !== this.generation) return null;
+				await sdk.disconnect();
+			} finally {
+				clearTimeout(timeout);
+			}
+		}
+		throw new Error("无法连接 VDO.Ninja 邀请服务，请稍后重试。");
+	}
+
 	async open(cameraId?: string, microphoneId?: string) {
 		const closing = this.close();
 		const generation = this.generation;
@@ -147,13 +176,9 @@ export class GuestSession {
 				return;
 			}
 			this.update({ localStream: local });
-			const sdk = new VDONinja({
-				salt: "vdo.ninja",
-				password: invite.password,
-				host: "wss://wss.vdo.ninja",
-				autoRecover: true,
-			});
-			this.sdk = sdk;
+			const connection = await this.connect(invite.password, generation);
+			if (!connection || generation !== this.generation) return;
+			const { sdk, host } = connection;
 			sdk.on("track", ({ detail }) => {
 				if (generation !== this.generation || detail.streamID !== invite.guestStreamId)
 					return;
@@ -218,8 +243,6 @@ export class GuestSession {
 						error: "连接恢复失败，请嘉宾重新打开邀请链接。",
 					});
 			});
-			await sdk.connect();
-			if (generation !== this.generation) return;
 			// The SDK mutates its stream and stops the replaced track. Keep the camera
 			// used for local preview and recording outside that stream.
 			const camera = local.getVideoTracks()[0];
@@ -253,7 +276,7 @@ export class GuestSession {
 			this.retry = setInterval(() => {
 				void viewGuest();
 			}, 3000);
-			this.update({ invitationUrl: guestInvitationUrl(invite), status: "waiting" });
+			this.update({ invitationUrl: guestInvitationUrl(invite, host), status: "waiting" });
 			void viewGuest();
 		} catch (error) {
 			if (generation !== this.generation) return;

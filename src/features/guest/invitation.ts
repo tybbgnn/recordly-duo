@@ -1,3 +1,5 @@
+export const GUEST_SIGNALING_HOSTS = ["wss.vdo.ninja", "wss.socialstream.ninja"] as const;
+
 export interface GuestInvitation {
 	room: string;
 	hostStreamId: string;
@@ -20,7 +22,10 @@ export function createGuestInvitation(): GuestInvitation {
 }
 
 /** Native VDO guest UI; credentials must match the SDK's original (unencoded) password. */
-export function guestInvitationUrl(invite: GuestInvitation): string {
+export function guestInvitationUrl(
+	invite: GuestInvitation,
+	host: (typeof GUEST_SIGNALING_HOSTS)[number] = GUEST_SIGNALING_HOSTS[0],
+): string {
 	const url = new URL("https://vdo.ninja/");
 	url.search = new URLSearchParams({
 		room: invite.room,
@@ -29,7 +34,7 @@ export function guestInvitationUrl(invite: GuestInvitation): string {
 		password: encodeURIComponent(invite.password),
 		label: "Guest",
 		autostart: "1",
-		wss2: "wss.vdo.ninja",
+		wss2: host,
 	}).toString();
 	return url.href;
 }
