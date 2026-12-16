@@ -178,7 +178,6 @@ export async function decodeVideoStreamAttempt(
 		});
 	};
 
-	// One forward stream through the whole file.
 	// Pass explicit range because some containers are truncated when no end is provided.
 	const readEndSec =
 		Math.max(
@@ -189,10 +188,25 @@ export async function decodeVideoStreamAttempt(
 	// read() seeks backwards to a keyframe. Keep timestamps in the source's PTS
 	// domain: the existing timeline offset below retains the seek position.
 	const mediaStartSec = context.metadata.mediaStartTime ?? 0;
+	const firstSourceTime = segments.reduce(
+		(earliest, segment, index) =>
+			segmentOutputFrameCounts[index] > 0 ? Math.min(earliest, segment.startSec) : earliest,
+		Infinity,
+	);
+	// Seek before the cut, retaining a preceding frame for nearest-frame sampling.
+	// A backward keyframe seek supplies the codec's required prediction history.
+	const sourceReadStartSec = Number.isFinite(firstSourceTime)
+		? Math.max(0, firstSourceTime - 1)
+		: 0;
+	const readStartSec = readWindow
+		? Math.max(0, mediaStartSec + readWindow.startSec)
+		: sourceReadStartSec > 0
+			? Math.max(0, mediaStartSec + sourceReadStartSec)
+			: 0;
 	const reader = context.demuxer
 		.read(
 			"video",
-			readWindow ? Math.max(0, mediaStartSec + readWindow.startSec) : 0,
+			readStartSec,
 			readWindow ? Math.min(readEndSec, mediaStartSec + readWindow.endSec + 0.5) : readEndSec,
 		)
 		.getReader();

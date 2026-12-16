@@ -106,6 +106,12 @@ describe("bounded MP4 recovery policy", () => {
 	])("does not replay a shared input/resource/privacy failure: %s", (error) => {
 		expect(selectMp4Recovery({ ...rendererFailure, error })).toBeNull();
 	});
+	it("does not replay a multiline native resource failure hidden behind the command line", () => {
+		const error =
+			"Lightning export failed.\nReason: Command failed: ffmpeg\nError submitting a packet: No space left on device\nPlatform: darwin\nSuggested actions:\nTry another encoder";
+		expect(selectMp4Recovery({ ...hardwareFailure, error })).toBeNull();
+		expect(selectMp4Recovery({ ...rendererFailure, error })).toBeNull();
+	});
 	it("does not retry an unclassified, decoder, already-software or native encoder failure", () => {
 		expect(selectMp4Recovery({ ...rendererFailure, failureStage: "pipeline" })).toBeNull();
 		expect(

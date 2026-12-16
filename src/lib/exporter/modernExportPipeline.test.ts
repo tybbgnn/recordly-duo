@@ -73,6 +73,38 @@ afterEach(() => {
 	vi.resetAllMocks();
 });
 describe("modern export finalization lifetime", () => {
+	it.each([
+		"Command failed: ffmpeg\n[aost#0:1/aac] Error submitting a packet to the muxer: No space left on device\nError muxing a packet",
+		"EACCES: permission denied, open '/tmp/output.mp4'",
+		"Read-only file system",
+		"Disk quota exceeded",
+	])("does not render the entire video again after an output resource failure: %s", async (message) => {
+		stages.finalize.mockImplementation(async (session, _hooks, control) => {
+			control.inNativeStage = true;
+			session.native.nativeInputMode = "h264-stream";
+			throw new Error(message);
+		});
+		const { instance, cleanup } = exporter();
+		const result = await instance.export();
+		expect(result).toMatchObject({ success: false, error: message });
+		expect(stages.prepare).toHaveBeenCalledOnce();
+		expect(stages.render).toHaveBeenCalledOnce();
+		expect(cleanup).toHaveBeenCalledOnce();
+		expect(result.metrics?.diagnostics?.attempts).not.toContainEqual(
+			expect.objectContaining({ status: "retry" }),
+		);
+	});
+	it("still restarts a failed H.264 encoder through rawvideo", async () => {
+		stages.finalize.mockImplementationOnce(async (session, _hooks, control) => {
+			control.inNativeStage = true;
+			session.native.nativeInputMode = "h264-stream";
+			throw new Error("VideoEncoder failed to encode frame");
+		});
+		stages.finalize.mockResolvedValue({ success: true, tempFilePath: "/tmp/output.mp4" });
+		const { instance } = exporter();
+		expect((await instance.export()).success).toBe(true);
+		expect(stages.render).toHaveBeenCalledTimes(2);
+	});
 	it("labels the terminal renderer failure before its resources are cleaned up", async () => {
 		stages.render.mockImplementation(async (session, _hooks, control) => {
 			control.inRendererStage = true;
