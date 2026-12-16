@@ -155,6 +155,45 @@ describe("browser microphone fallback capture", () => {
 		expect(track.stop).not.toHaveBeenCalled();
 	});
 
+	it("preserves audio when the input ends before the user stops recording", async () => {
+		const fallback = createFallback();
+		await startFallback(fallback);
+		recorder().emitChunk("before-device-ended");
+		recorder().stop();
+		await Promise.resolve();
+		const blob = await fallback.stop();
+		expect(await blob?.text()).toBe("before-device-endedtail");
+		expect(toast.error).toHaveBeenCalledWith(
+			"Microphone recording stopped early. Audio recorded so far will be preserved.",
+			expect.objectContaining({ id: "recording-microphone-fallback-error" }),
+		);
+		await fallback.storeSidecar(Promise.resolve(blob), "/recording.mp4");
+		expect(storeMicrophoneSidecar).toHaveBeenCalledOnce();
+		await expect(fallback.stop()).resolves.toBeNull();
+	});
+
+	it("waits for the final chunk when stop is requested during an automatic stop", async () => {
+		const fallback = createFallback();
+		await startFallback(fallback);
+		recorder().emitChunk("before");
+		recorder().stop();
+		const blob = await fallback.stop();
+		expect(await blob?.text()).toBe("beforetail");
+	});
+
+	it("finishes audio already handed to persistence when cleanup races the stop event", async () => {
+		const fallback = createFallback();
+		await startFallback(fallback);
+		recorder().emitChunk("before-cleanup");
+		const completion = fallback.stop();
+		fallback.cleanup();
+		const blob = await completion;
+		expect(await blob?.text()).toBe("before-cleanuptail");
+		await fallback.storeSidecar(Promise.resolve(blob), "/recording.mp4");
+		expect(storeMicrophoneSidecar).toHaveBeenCalledOnce();
+		expect(track.stop).toHaveBeenCalledOnce();
+	});
+
 	it("reads the current profile, preserves settings, and captures the final stop chunk", async () => {
 		const fallback = createFallback();
 		profile = "raw";

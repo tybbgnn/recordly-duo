@@ -5,8 +5,14 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import ffmpegStatic from "ffmpeg-static";
+import ffprobeStatic from "ffprobe-static";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { finishWebmRecording, remuxH264WebmToMp4, writeWebmDuration } from "./webmDuration";
+import {
+	finishWebmRecording,
+	probeWebmVideoDuration,
+	remuxH264WebmToMp4,
+	writeWebmDuration,
+} from "./webmDuration";
 
 const execFileAsync = promisify(execFile);
 const ffmpegPath = ffmpegStatic as unknown as string | null;
@@ -73,6 +79,30 @@ describe.runIf(await hasFfmpeg())("writeWebmDuration", () => {
 
 	afterEach(async () => {
 		await fs.rm(dir, { recursive: true, force: true });
+	});
+
+	it("measures a live H.264 webcam from packets without rewriting it", async () => {
+		const filePath = path.join(dir, "recording-1-webcam.webm");
+		await writeLiveStyleWebm(filePath, "h264");
+		const original = await fs.readFile(filePath);
+		expect(await readFormatDuration(filePath)).toBe("N/A");
+		expect(await probeWebmVideoDuration(ffprobeStatic.path, filePath)).toBeCloseTo(2, 1);
+		expect(await fs.readFile(filePath)).toEqual(original);
+		expect(await fs.readdir(dir)).toEqual(["recording-1-webcam.webm"]);
+	});
+
+	it("does not treat corrupt bytes as a usable duration", async () => {
+		const filePath = path.join(dir, "recording-1-webcam.webm");
+		await fs.writeFile(filePath, Buffer.alloc(2048));
+		await expect(probeWebmVideoDuration(ffprobeStatic.path, filePath)).rejects.toThrow();
+	});
+
+	it("writes H.264 duration when MP4 remux is unavailable", async () => {
+		const filePath = path.join(dir, "recording-1-webcam.webm");
+		await writeLiveStyleWebm(filePath, "h264");
+		await expect(writeWebmDuration(ffmpegPath as string, filePath)).resolves.toBe(true);
+		expect(await readFormatDuration(filePath)).not.toBe("N/A");
+		expect(await readVideoCodec(filePath)).toBe("h264");
 	});
 
 	it("adds the duration to a WebM written as a live stream", async () => {

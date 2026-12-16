@@ -1,7 +1,8 @@
 // Adapted from Recordly PRs #1142/#1143 by sam hoang (@samhvw8).
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -21,12 +22,26 @@ const REMUX_TIMEOUT_MS = 10 * 60 * 1000;
  * still plays, so the recording is never lost over this step.
  */
 export async function writeWebmDuration(ffmpegPath: string, filePath: string): Promise<boolean> {
+	if (!(await hasRemuxSpace(filePath))) return false;
 	const tempDir = await fs.mkdtemp(path.join(path.dirname(filePath), ".recordly-remux-"));
 	const tempPath = path.join(tempDir, "recording.webm");
 	try {
 		await execFileAsync(
 			ffmpegPath,
-			["-n", "-hide_banner", "-loglevel", "error", "-i", filePath, "-c", "copy", tempPath],
+			[
+				"-n",
+				"-hide_banner",
+				"-loglevel",
+				"error",
+				"-i",
+				filePath,
+				"-c",
+				"copy",
+				...((await probeVideoCodec(ffmpegPath, filePath)) === "h264"
+					? ["-f", "matroska"]
+					: []),
+				tempPath,
+			],
 			{ maxBuffer: 10 * 1024 * 1024, timeout: REMUX_TIMEOUT_MS },
 		);
 		await fs.rename(tempPath, filePath);
@@ -76,6 +91,7 @@ export async function remuxH264WebmToMp4(
 	) {
 		return null;
 	}
+	if (!(await hasRemuxSpace(filePath))) return null;
 	const mp4Path = filePath.replace(/\.webm$/i, ".mp4");
 	const tempDir = await fs.mkdtemp(path.join(path.dirname(filePath), ".recordly-remux-"));
 	const tempPath = path.join(tempDir, "recording.mp4");
@@ -120,4 +136,78 @@ async function probeVideoCodec(ffmpegPath: string, filePath: string): Promise<st
 		timeout: 60_000,
 	}).catch((error: { stderr?: string }) => ({ stderr: error.stderr ?? "" }));
 	return /Stream #\S+.*?: Video: (\w+)/.exec(stderr)?.[1] ?? null;
+}
+
+/** Read packet timestamps without remuxing or buffering the recording in memory. */
+export function probeWebmVideoDuration(ffprobePath: string, filePath: string): Promise<number> {
+	return new Promise((resolve, reject) => {
+		const child = spawn(
+			ffprobePath,
+			[
+				"-v",
+				"error",
+				"-select_streams",
+				"v:0",
+				"-show_entries",
+				"packet=pts_time,duration_time",
+				"-of",
+				"csv=p=0",
+				filePath,
+			],
+			{ stdio: ["ignore", "pipe", "pipe"] },
+		);
+		let durationSeconds = 0;
+		let stderr = "";
+		const lines = createInterface({ input: child.stdout });
+		lines.on("line", (line) => {
+			const [timestamp, duration] = line.split(",").map(Number);
+			if (Number.isFinite(timestamp) && timestamp >= 0) {
+				durationSeconds = Math.max(
+					durationSeconds,
+					timestamp + (Number.isFinite(duration) && duration > 0 ? duration : 0),
+				);
+			}
+		});
+		child.stderr.on("data", (data: Buffer) => {
+			stderr = (stderr + data.toString()).slice(-4096);
+		});
+		const timer = setTimeout(() => {
+			child.kill();
+			reject(new Error(`Webcam packet duration scan timed out: ${filePath}`));
+		}, REMUX_TIMEOUT_MS);
+		child.once("error", (error) => {
+			clearTimeout(timer);
+			lines.close();
+			reject(error);
+		});
+		child.once("close", (code) => {
+			clearTimeout(timer);
+			lines.close();
+			if (code !== 0 || durationSeconds <= 0) {
+				reject(new Error(stderr || `No usable webcam packet timestamps: ${filePath}`));
+			} else {
+				resolve(durationSeconds);
+			}
+		});
+	});
+}
+
+async function hasRemuxSpace(filePath: string): Promise<boolean> {
+	try {
+		const [source, disk] = await Promise.all([
+			fs.stat(filePath),
+			fs.statfs(path.dirname(filePath)),
+		]);
+		const requiredBytes = source.size * 1.05 + 64 * 1024 * 1024;
+		if (disk.bavail * disk.bsize < requiredBytes) {
+			console.warn(
+				"Skipping recording remux: insufficient space for a second copy",
+				filePath,
+			);
+			return false;
+		}
+	} catch {
+		// Some filesystems do not expose free space; let ffmpeg report the actual error.
+	}
+	return true;
 }
